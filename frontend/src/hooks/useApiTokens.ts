@@ -12,12 +12,8 @@ export default function useApiTokens(projectId: string) {
     setApiTokens([]);
 
     const fetchApiTokens = async () => {
-      try {
-        const records = await getApiTokens(projectId);
-        if (active) setApiTokens(records);
-      } catch {
-        if (active) toast.error('Unable to load API tokens. Please try again.');
-      }
+      const records = await getApiTokens(projectId);
+      if (active) setApiTokens(records);
     };
 
     if (projectId) fetchApiTokens();
@@ -30,34 +26,24 @@ export default function useApiTokens(projectId: string) {
 
   const create = async (name: string): Promise<ICreatedApiToken | null> => {
     if (!projectId) return null;
-    try {
-      const token = await createApiToken(projectId, name);
-      refresh();
-      toast.success('API token created', {
-        theme: 'colored',
-        className: 'primaryColorBackground'
-      });
-      return token;
-    } catch {
-      toast.error('Unable to create an API token. Please try again.');
-      return null;
-    }
+    const token = await createApiToken(projectId, name);
+    refresh();
+    toast.success('API token created', {
+      theme: 'colored',
+      className: 'primaryColorBackground'
+    });
+    return token;
   };
 
   const revoke = async (tokenId: string) => {
-    try {
-      const response = await revokeApiToken(projectId, tokenId);
-      if (!response) return false;
-      refresh();
-      toast.success('API token revoked', {
-        theme: 'colored',
-        className: 'primaryColorBackground'
-      });
-      return true;
-    } catch {
-      toast.error('Unable to revoke the API token. Please try again.');
-      return false;
-    }
+    const response = await revokeApiToken(projectId, tokenId);
+    if (!response) return false;
+    refresh();
+    toast.success('API token revoked', {
+      theme: 'colored',
+      className: 'primaryColorBackground'
+    });
+    return true;
   };
 
   return { apiTokens, create, revoke };
