@@ -17,6 +17,7 @@ import * as forgetPasswordValidation from '../../validations/forgetPassword';
 import * as boardController from '../../controllers/v1/boardController';
 import * as ticketController from '../../controllers/v1/ticketController';
 import * as ticketTitleValidationController from '../../controllers/v1/ticketTitleValidationController';
+import * as mcpTicketController from '../../controllers/v1/mcpTicketController';
 import * as ticketValidation from '../../validations/ticketValidation';
 import * as userControllers from '../../controllers/v1/userController';
 import * as userValidation from '../../validations/user';
@@ -81,6 +82,20 @@ router.post(
   mcpAuthMiddleware,
   ticketValidation.validateProposedTitle,
   ticketTitleValidationController.validateProposedTitle,
+);
+
+router.get(
+  '/mcp/tickets/:ticketKey',
+  mcpAuthMiddleware,
+  ticketValidation.validateTicketKey,
+  mcpTicketController.getTicketByKey,
+);
+router.put(
+  '/mcp/tickets/:ticketKey/status',
+  mcpAuthMiddleware,
+  ticketValidation.validateTicketKey,
+  ticketValidation.validateStatus,
+  mcpTicketController.updateTicketStatus,
 );
 
 // ----------------------- register -------------------------

@@ -1,0 +1,24 @@
+import { Request, Response } from 'express';
+import { validationResult } from 'express-validator';
+import httpStatus from 'http-status';
+import { asyncHandler } from '../../utils/helper';
+
+export const getTicketByKey = asyncHandler(async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.sendStatus(httpStatus.UNPROCESSABLE_ENTITY);
+  }
+
+  // TODO: read ticketKey from req.params, call service, map service status to response
+  return res.status(httpStatus.NOT_IMPLEMENTED).json({ message: 'Not implemented' });
+});
+
+export const updateTicketStatus = asyncHandler(async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.sendStatus(httpStatus.UNPROCESSABLE_ENTITY);
+  }
+
+  // TODO: read ticketKey and status from req.params and req.body, call service, map service status to response
+  return res.status(httpStatus.NOT_IMPLEMENTED).json({ message: 'Not implemented' });
+});
