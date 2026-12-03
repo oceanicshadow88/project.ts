@@ -17,13 +17,22 @@ const hashApiToken = (token: string) => createHash('sha256').update(token).diges
 export const authenticateApiToken = async (
   connection: mongoose.Connection,
   token: string,
-): Promise<boolean> => {
+) => {
   const apiTokenModel = ApiToken.getModel(connection);
-  const result = await apiTokenModel.updateOne(
+  const record = await apiTokenModel.findOneAndUpdate(
     { tokenHash: hashApiToken(token), revokedAt: null },
     { $currentDate: { lastUsedAt: true } },
-  );
-  return result.matchedCount > 0;
+    { projection: { tenant: 1, project: 1, createdBy: 1 } },
+  ).lean();
+
+  if (!record) {
+    return null;
+  }
+  return {
+    tenant: record.tenant,
+    project: String(record.project),
+    createdBy: String(record.createdBy),
+  };
 };
 
 export const listApiTokens = async (req: Request) => {
