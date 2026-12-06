@@ -1,0 +1,14 @@
+{
+  "name": "adlc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI development lifecycle agents (testing agent) for the TechScrum monorepo",
+  "type": "module",
+  "scripts": {
+    "test-agent": "node testing-agent.mjs",
+    "selftest": "node --test lib/*.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.8.0"
+  }
+}

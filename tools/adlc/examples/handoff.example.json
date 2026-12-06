@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "branch": "feature/TS-67",
+  "baseSha": "58e165117931c16927f8dfc997f754e6595fe06d",
+  "headSha": "e1dbef98885f7f9c1eace275da21f4b62a23c183",
+  "plan": {
+    "ticket": "TS-67",
+    "summary": "List and revoke project API tokens on the Service Account tab",
+    "scope": ["backend"],
+    "acceptanceCriteria": [
+      { "id": "AC1", "text": "GET /api/v2/projects/:id/api-tokens returns the project's tokens, newest first, each with id, name, createdBy (creator's name), lastUsedAt and revokedAt, and never the token value or hash." },
+      { "id": "AC2", "text": "Tokens belonging to another project are not listed." },
+      { "id": "AC3", "text": "DELETE /api/v2/projects/:id/api-tokens/:tokenId removes the token so it no longer appears in the list." },
+      { "id": "AC4", "text": "A revoked token can no longer authenticate requests to the MCP endpoint." },
+      { "id": "AC5", "text": "Revoking with a tokenId that is not a valid ObjectId is rejected with a validation error, and revoking a token of another project does not delete it." },
+      { "id": "AC6", "text": "Creating a token requires a non-empty name of at most 30 characters." }
+    ],
+    "steps": [
+      { "id": "S1", "area": "backend", "intent": "Add list and revoke routes with validation", "files": ["backend/src/app/routes/v2/api.ts", "backend/src/app/validations/apiToken.ts", "backend/src/app/controllers/v1/apiTokenController.ts"], "satisfies": ["AC1", "AC3", "AC5", "AC6"] },
+      { "id": "S2", "area": "backend", "intent": "listApiTokens / revokeApiToken in the service; authentication ignores revoked tokens", "files": ["backend/src/app/services/apiTokenService.ts", "backend/src/app/model/apiToken.ts"], "satisfies": ["AC1", "AC2", "AC3", "AC4"] }
+    ],
+    "outOfScope": ["Frontend modal styling"]
+  },
+  "notes": "Fields other than schemaVersion, branch, baseSha, headSha and plan (like these notes from the coding agent) are ignored by the testing agent on purpose."
+}
