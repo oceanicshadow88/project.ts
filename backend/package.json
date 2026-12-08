@@ -20,6 +20,7 @@
     "migrate-epic-ranks": "node dist/src/app/console/migrateEpicRanks.js",
     "migrate-board-projects": "node dist/src/app/console/migrateBoardProjects.js",
     "migrate-tenants-to-publicdb": "ts-node --transpile-only src/app/console/migrateTenantsToPublicDb.ts",
+    "decommission-tenants-db": "ts-node --transpile-only src/app/console/decommissionTenantsDb.ts",
     "loggly": "node --inspect dist/loggly.js",
     "start": "concurrently \"node dist/src/bootstrap/http/console/serveCommand.js\" \"node dist/src/bootstrap/queue/console/workCommand.js\"",
     "start:web": "node dist/src/bootstrap/http/console/serveCommand.js",

@@ -12,7 +12,6 @@ export const envs = (req: Request, res: Response)  => {
     message: 'SERIOUS SECURITY ISSUE!!! YOU ARE EXPOSING THESE KEYS TO THE WORLD, PLEASE REMEMBER TO TURN IS_DEVOPS OFF ONCE FINISH DEBUGGING', 
     environment: config.environment,
     mainDomain: config.mainDomain,
-    tenantsDBConnection: config.tenantsDBConnection, 
     publicDBConnection: config.publicConnection, 
     awsRegion: awsConfig.awsRegion, 
     awsAccessKey: awsConfig.awsAccessKey, 

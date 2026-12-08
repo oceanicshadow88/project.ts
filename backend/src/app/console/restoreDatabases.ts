@@ -280,23 +280,17 @@ const main = async () => {
     // Note: mongoDbName is not currently used but kept for potential future use
     // const mongoDbName = process.env.RESTORE_MONGO_DB || 'techscrum';
 
-    // Extract database names from original connections or use defaults
-    const tenantsDbName = config.tenantsDBConnection.split('/').pop() || 'tenants';
+    // TS-71: restore identity data into publicdb (old tenants DB is decommissioned).
     const publicDbName = config.publicConnection.split('/').pop() || PUBLIC_DB;
-
-    const targetTenantsConnection = process.env.RESTORE_TENANTS_CONNECTION ||
-      `mongodb://${mongoHost}/${tenantsDbName}`;
-
     const targetPublicConnection = process.env.RESTORE_PUBLIC_CONNECTION ||
       `mongodb://${mongoHost}/${publicDbName}`;
 
-    console.log(`Target tenants database: ${targetTenantsConnection}`);
     console.log(`Target public database: ${targetPublicConnection}\n`);
 
-    // 1. Restore tenants
-    console.log('1. Restoring tenants...');
-    const tenantsDbConnection = await mongoose.createConnection(targetTenantsConnection, options);
-    const tenantModel = Tenant.getModel(tenantsDbConnection);
+    // 1. Restore tenants into publicdb
+    console.log('1. Restoring tenants into publicdb...');
+    const publicDbConnection = await mongoose.createConnection(targetPublicConnection, options);
+    const tenantModel = Tenant.getModel(publicDbConnection);
 
     const tenantsPath = path.join(backupDir, 'tenants', 'tenants.json');
     if (fs.existsSync(tenantsPath)) {
@@ -321,7 +315,7 @@ const main = async () => {
     const usersPath = path.join(backupDir, 'tenants', 'users.json');
     if (fs.existsSync(usersPath)) {
       const users = JSON.parse(fs.readFileSync(usersPath, 'utf-8'));
-      const userModel = User.getModel(tenantsDbConnection);
+      const userModel = User.getModel(publicDbConnection);
       let userCount = 0;
       let skippedCount = 0;
       for (const user of users) {
@@ -377,17 +371,14 @@ const main = async () => {
       }
     }
 
-    await tenantsDbConnection.close();
-
-    // 3. Restore global database
+    // 3. Restore global database into the same publicdb connection
     console.log('3. Restoring global database...');
-    const globalDbConnection = await mongoose.createConnection(targetPublicConnection, options);
     const globalDbPath = path.join(backupDir, 'databases', `${PUBLIC_DB}.json`);
 
     if (fs.existsSync(globalDbPath)) {
       const globalData = JSON.parse(fs.readFileSync(globalDbPath, 'utf-8'));
       const results = await restoreTenantDatabase(
-        globalDbConnection,
+        publicDbConnection,
         globalData,
         manifest.globalDatabase.collections,
       );
@@ -397,7 +388,7 @@ const main = async () => {
       console.log('  ⊘ Global database backup not found\n');
     }
 
-    await globalDbConnection.close();
+    await publicDbConnection.close();
 
     if (manifest.tenants.length > 0) {
       console.log(`4. Skipping ${manifest.tenants.length} paid-tenant database(s); all tenants now use ${PUBLIC_DB}.\n`);
