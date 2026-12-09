@@ -2,13 +2,18 @@
   "name": "adlc",
   "version": "1.0.0",
   "private": true,
-  "description": "AI development lifecycle agents (testing agent) for the TechScrum monorepo",
+  "description": "AI development lifecycle agents for the TechScrum monorepo",
   "type": "module",
   "scripts": {
-    "test-agent": "node testing-agent.mjs",
-    "selftest": "node --test lib/*.test.mjs"
+    "test-agent": "tsx agents/testingAgent.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.8.0"
+    "@anthropic-ai/claude-agent-sdk": "^0.3.337"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }
