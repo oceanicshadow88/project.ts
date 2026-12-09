@@ -207,10 +207,11 @@ const main = async () => {
       },
     };
 
-    // 1. Backup tenants database
-    console.log('1. Backing up tenants database...');
-    const tenantsDbConnection = await mongoose.createConnection(config.tenantsDBConnection, options);
-    const tenantModel = Tenant.getModel(tenantsDbConnection);
+    // TS-71: tenants/users live in publicdb. Keep a separate tenants/ export for
+    // restore compatibility, but read them from publicdb (not the old tenants DB).
+    console.log('1. Backing up tenants from publicdb...');
+    const publicDbConnection = await mongoose.createConnection(config.publicConnection, options);
+    const tenantModel = Tenant.getModel(publicDbConnection);
     const tenants = await tenantModel.find({}).lean();
 
     const tenantsData = tenants.map((tenant: any) => {
@@ -230,18 +231,15 @@ const main = async () => {
     );
     console.log(`  ✓ Exported ${tenantsData.length} tenant(s)\n`);
 
-    // 2. Backup users from tenants database
-    console.log('2. Backing up users...');
-    const users = await backupUsersDatabase(tenantsDbConnection);
+    // 2. Backup users from publicdb
+    console.log('2. Backing up users from publicdb...');
+    const users = await backupUsersDatabase(publicDbConnection);
     fs.writeFileSync(path.join(tenantsBackupDir, 'users.json'), JSON.stringify(users, null, 2));
     console.log(`  ✓ Exported ${users.length} user(s)\n`);
 
-    await tenantsDbConnection.close();
-
-    // 3. Backup global database (publicdb)
+    // 3. Backup global database (publicdb) — full dump including identity collections
     console.log('3. Backing up global database (publicdb)...');
-    const globalDbConnectionString = config.publicConnection.replace(PUBLIC_DB, PUBLIC_DB);
-    const globalDbConnection = await mongoose.createConnection(globalDbConnectionString, options);
+    const globalDbConnection = publicDbConnection;
 
     const globalBackup = await backupTenantDatabase(
       globalDbConnection,
