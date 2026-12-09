@@ -14,8 +14,9 @@ const options = {
   socketTimeoutMS: 30000,
 };
 
+// TS-74: tenant/user records live in publicdb now (see database/connections.ts).
 const tenantsDBConnection = () => {
-  return mongoose.createConnection(config.tenantsDBConnection, options);
+  return mongoose.createConnection(config.publicConnection, options);
 };
 
 const rl = readline.createInterface({

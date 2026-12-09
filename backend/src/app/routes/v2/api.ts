@@ -15,8 +15,11 @@ import * as registerValidation from '../../validations/register';
 import * as forgetPasswordController from '../../controllers/v1/forgetPasswordController';
 import * as forgetPasswordValidation from '../../validations/forgetPassword';
 import * as boardController from '../../controllers/v1/boardController';
+import * as boardStatusController from '../../controllers/v1/boardStatusController';
+import * as boardStatusValidation from '../../validations/boardStatus';
 import * as ticketController from '../../controllers/v1/ticketController';
 import * as ticketTitleValidationController from '../../controllers/v1/ticketTitleValidationController';
+import * as mcpTicketController from '../../controllers/v1/mcpTicketController';
 import * as ticketValidation from '../../validations/ticketValidation';
 import * as userControllers from '../../controllers/v1/userController';
 import * as userValidation from '../../validations/user';
@@ -81,6 +84,20 @@ router.post(
   mcpAuthMiddleware,
   ticketValidation.validateProposedTitle,
   ticketTitleValidationController.validateProposedTitle,
+);
+
+router.get(
+  '/mcp/tickets/:ticketKey',
+  mcpAuthMiddleware,
+  ticketValidation.validateTicketKey,
+  mcpTicketController.getTicketByKey,
+);
+router.put(
+  '/mcp/tickets/:ticketKey/status',
+  mcpAuthMiddleware,
+  ticketValidation.validateTicketKey,
+  ticketValidation.validateStatus,
+  mcpTicketController.updateTicketStatus,
 );
 
 // ----------------------- register -------------------------
@@ -342,6 +359,20 @@ router.post(
   requireProjectAdmin,
   apiTokenController.store,
 );
+router.get(
+  '/projects/:id/api-tokens',
+  authenticationTokenMiddleware,
+  apiTokenValidation.index,
+  requireProjectAdmin,
+  apiTokenController.index,
+);
+router.delete(
+  '/projects/:id/api-tokens/:tokenId',
+  authenticationTokenMiddleware,
+  apiTokenValidation.revoke,
+  requireProjectAdmin,
+  apiTokenController.revoke,
+);
 //TODO: s
 router.post('/projects/:id/shortcuts', shortcutValidation.store, shortcutControllers.store);
 router.put(
@@ -416,6 +447,20 @@ router.post('/uploads', multerMiddleware.upload.array('photos') as any, (req: an
 });
 
 router.get('/types', typeController.index);
+
+router.post('/projects/:projectId/boards/:boardId/statuses',
+  authenticationTokenMiddleware,
+  permissionMiddleware.permission('edit:boards'),
+  boardStatusValidation.store,
+  boardStatusController.store,
+);
+
+router.put('/projects/:projectId/boards/:boardId/statuses',
+  authenticationTokenMiddleware,
+  permissionMiddleware.permission('edit:boards'),
+  boardStatusValidation.update,
+  boardStatusController.update,
+);
 
 router.get('/board/:boardId', boardController.showBoard);
 router.get('/sprints/:sprintId/tickets', boardController.showBoardTickets);
