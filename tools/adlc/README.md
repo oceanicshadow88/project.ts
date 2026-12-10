@@ -31,5 +31,7 @@ the project's test commands; `canUseTool` in `testingAgent.ts` denies everything
 
 Exit codes: `0` every criterion passes, `1` failures or bugs found, `2` the agent itself failed.
 
-Settings: `ADLC_MODEL` (default `claude-opus-5-5`), `MONGOMS_VERSION` (default `6.0.19`, needed by
-the backend's in-memory MongoDB on current Ubuntu).
+Settings: `ADLC_MODEL` (default `claude-opus-5-5`). The backend tests' in-memory MongoDB is pinned
+to `MONGOMS_VERSION=6.0.19` and, on Linux, `MONGOMS_ARCHIVE_NAME=mongodb-linux-x86_64-ubuntu2204-6.0.19.tgz`
+(the Ubuntu 22.04 build, which uses OpenSSL 3). Without them, mongodb-memory-server downloads a
+build that needs OpenSSL 1.1, which current Ubuntu doesn't have. Set either variable to override.

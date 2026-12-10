@@ -1,9 +1,7 @@
 // Testing agent: writes and runs tests for the changes on the current branch, checks them against
 // the ticket's acceptance criteria, and reports what passes, what fails and which bugs it found.
 //
-// Built on the Claude Agent SDK (https://code.claude.com/docs/en/agent-sdk/quickstart): `query()`
-// runs the agent loop with Claude Code's built-in tools. `canUseTool` below decides every file
-// write and shell command, so the agent can only add tests and run them: it cannot change source code.
+// Built on the Claude Agent SDK (https://code.claude.com/docs/en/agent-sdk/quickstart)
 //
 // Run directly:
 //   node agents/testingAgent.ts --ticket TS-67 --base origin/develop \
@@ -159,9 +157,7 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
       settingSources: ['project'],
       maxTurns: 150,
       outputFormat: { type: 'json_schema', schema: REPORT_SCHEMA },
-      // mongodb-memory-server 8 defaults to MongoDB 5.0 (needs libssl1.1, missing on current
-      // Ubuntu); 6.0 is the newest version that still has the storage engine it uses.
-      env: { ...process.env, MONGOMS_VERSION: process.env.MONGOMS_VERSION ?? '6.0.19' },
+      env: { ...process.env, ...mongoTestBinaryEnv() },
     },
   })) {
     if (message.type === 'assistant') {
@@ -177,6 +173,22 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
   }
   if (!report) throw new Error('testing agent finished without a report');
   return report;
+}
+
+// Backend test's in-memory MongoDB server
+// - Version 6.0: 7.0 removed the ephemeralForTest storage engine the test setup uses, and the
+//   default, 5.0, needs OpenSSL 1.1.
+// - On Linux, the Ubuntu 22.04 build: mongodb-memory-server 8 picks the Ubuntu 20.04 build on any
+//   Ubuntu from 21.04 on, which needs OpenSSL 1.1 (libcrypto.so.1.1). Ubuntu 22.04 and later only
+//   ship OpenSSL 3, so that binary can't start.
+// Both can be overridden with the MONGOMS_VERSION / MONGOMS_ARCHIVE_NAME environment variables.
+function mongoTestBinaryEnv(): Record<string, string> {
+  const version = process.env.MONGOMS_VERSION ?? '6.0.19';
+  const env: Record<string, string> = { MONGOMS_VERSION: version };
+  const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch as string];
+  if (process.env.MONGOMS_ARCHIVE_NAME) env.MONGOMS_ARCHIVE_NAME = process.env.MONGOMS_ARCHIVE_NAME;
+  else if (process.platform === 'linux' && arch) env.MONGOMS_ARCHIVE_NAME = `mongodb-linux-${arch}-ubuntu2204-${version}.tgz`;
+  return env;
 }
 
 function summarize(input: unknown): string {
