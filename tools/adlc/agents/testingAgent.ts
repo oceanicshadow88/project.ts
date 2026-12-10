@@ -6,7 +6,7 @@
 // write and shell command, so the agent can only add tests and run them: it cannot change source code.
 //
 // Run directly:
-//   npx tsx agents/testingAgent.ts --ticket TS-67 --base origin/develop \
+//   node agents/testingAgent.ts --ticket TS-67 --base origin/develop \
 //     --criteria "GET /api/v2/projects/:id/api-tokens lists the project's tokens" \
 //     --criteria "Revoked tokens cannot authenticate"
 // or import `runTestingAgent` from the workflow orchestrator.
@@ -22,11 +22,8 @@ import { parseArgs } from 'node:util';
 
 export interface TestingInput {
   ticket: string;
-  /** Git ref the branch is compared against, e.g. "origin/develop". */
   baseRef: string;
-  /** Acceptance criteria from the planning agent. */
   criteria: string[];
-  /** Repository root. Defaults to the git root of the current directory. */
   repoRoot?: string;
 }
 
@@ -40,10 +37,10 @@ export interface TestReport {
 
 const MODEL = process.env.ADLC_MODEL ?? 'claude-opus-5-5';
 
-// Folders the agent may create or edit files in. Everything else is read-only.
+// Folders the agent may create or edit files in
 const TEST_DIRS = ['backend/test/', 'frontend/cypress/'];
 
-// Shell commands the agent may run: read-only git, and the project's test runners.
+// Shell commands the agent may run: read-only git, and the project's test runners
 const ALLOWED_COMMANDS = [
   /^git (diff|log|show|status)( [^;&|<>`$]*)?$/,
   /^yarn workspace be\.techscrum test( [^;&|<>`$]*)?$/,
@@ -122,7 +119,7 @@ passes.`;
 export async function runTestingAgent(input: TestingInput): Promise<TestReport> {
   const repoRoot = input.repoRoot ?? gitRoot(process.cwd());
 
-  // Allows writes only inside the test folders and only the listed shell commands.
+  // Allows writes only inside the test folders and only the listed shell commands
   const canUseTool: CanUseTool = async (toolName, toolInput) => {
     if (['Read', 'Glob', 'Grep'].includes(toolName)) return { behavior: 'allow', updatedInput: toolInput };
     if (toolName === 'Write' || toolName === 'Edit') {
@@ -191,7 +188,7 @@ function gitRoot(dir: string): string {
   return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim();
 }
 
-// Direct run: `npx tsx agents/testingAgent.ts --ticket ... --base ... --criteria ...`
+// Direct run: `node agents/testingAgent.ts --ticket ... --base ... --criteria ...`
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
     options: {

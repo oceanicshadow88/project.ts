@@ -16,7 +16,7 @@ npm install --prefix tools/adlc            # once
 export ANTHROPIC_API_KEY=...               # the SDK reads the key from the environment
 
 cd tools/adlc
-npx tsx agents/testingAgent.ts --ticket TS-67 --base origin/develop \
+node agents/testingAgent.ts --ticket TS-67 --base origin/develop \
   --criteria "GET /api/v2/projects/:id/api-tokens returns the project's tokens, newest first" \
   --criteria "A revoked token can no longer authenticate requests"
 ```
