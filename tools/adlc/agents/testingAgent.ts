@@ -42,7 +42,9 @@ const TEST_DIRS = ['backend/test/', 'frontend/cypress/'];
 const ALLOWED_COMMANDS = [
   /^git (diff|log|show|status)( [^;&|<>`$]*)?$/,
   /^yarn workspace be\.techscrum test( [^;&|<>`$]*)?$/,
-  /^yarn workspace fe\.techscrum cypress run --component( [^;&|<>`$]*)?$/,
+  // `yarn workspace fe.techscrum cypress` would run the frontend's "cypress" script (`cypress open`)
+  // instead of the program, so Cypress is called directly
+  /^npx cypress run --component --project frontend(?!.*--(record|key))( [^;&|<>`$]*)?$/,
 ];
 
 const REPORT_SCHEMA = {
@@ -96,7 +98,8 @@ How to work:
      (app from ../setup/app, db from ../setup/db, builders in ./builders/). Run them with
      \`yarn workspace be.techscrum test <path relative to backend/>\`.
    - Frontend: Cypress component tests in frontend/cypress/component/, run with
-     \`yarn workspace fe.techscrum cypress run --component --spec <path relative to frontend/>\`.
+     \`npx cypress run --component --project frontend --spec frontend/cypress/component/<file>.cy.tsx\`
+     (the spec path is relative to the repository root).
      Only add frontend tests when a criterion is about the UI.
 3. Run your tests. The backend's global teardown calls process.exit(0), so the exit code is
    always 0: read the test output to see what passed and failed.
