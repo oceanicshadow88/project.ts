@@ -33,5 +33,5 @@ yarn-error.log*
 .eslintcache
 .vscode/settings.json
 
-# ADLC agent output (tools/adlc): test reports and plans per ticket
+# ADLC agent output (agents/): test reports and plans per ticket
 .adlc/

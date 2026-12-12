@@ -3,7 +3,7 @@
 //
 // Built on the Claude Agent SDK (https://code.claude.com/docs/en/agent-sdk/quickstart)
 //
-// Run directly:
+// Run directly (from the repo root, or `node testingAgent.ts` inside agents/):
 //   node agents/testingAgent.ts --ticket TS-67 --base origin/develop \
 //     --criteria "GET /api/v2/projects/:id/api-tokens lists the project's tokens" \
 //     --criteria "Revoked tokens cannot authenticate"
@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { CLAUDE_API_KEY } from './claudeAi.ts';
 
 export interface TestingInput {
   ticket: string;
@@ -160,7 +161,7 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
       settingSources: ['project'],
       maxTurns: 150,
       outputFormat: { type: 'json_schema', schema: REPORT_SCHEMA },
-      env: { ...process.env, ...mongoTestBinaryEnv() },
+      env: agentEnv(),
     },
   })) {
     if (message.type === 'assistant') {
@@ -176,6 +177,14 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
   }
   if (!report) throw new Error('testing agent finished without a report');
   return report;
+}
+
+// The SDK reads its key from ANTHROPIC_API_KEY: it gets CLAUDE_API_KEY (./claudeAi.ts) under that
+// name, and any ANTHROPIC_API_KEY exported in the shell is dropped so it is never used instead.
+function agentEnv(): Record<string, string | undefined> {
+  if (!CLAUDE_API_KEY) throw new Error('Missing CLAUDE_API_KEY: set it in agents/.env');
+  const { ANTHROPIC_API_KEY: _exported, ...env } = process.env;
+  return { ...env, ANTHROPIC_API_KEY: CLAUDE_API_KEY, ...mongoTestBinaryEnv() };
 }
 
 // Backend test's in-memory MongoDB server
