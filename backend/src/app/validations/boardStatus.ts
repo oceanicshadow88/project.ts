@@ -13,4 +13,11 @@ const update = [
   body('statusIds.*').isMongoId(),
 ];
 
-export { store, update };
+const destroy = [
+  param('boardId').isMongoId(),
+  param('projectId').isMongoId(),
+  param('statusId').isMongoId(),
+  body('replacementStatusId').optional().isMongoId(),
+];
+
+export { store, update, destroy };
