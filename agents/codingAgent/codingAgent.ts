@@ -1,7 +1,7 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import '../config/claudeApi.js';
+import { CLAUDE_API_KEY } from '../../config/claudeAi.js';
 import frontendAgent from './subagents/frontendAgent.js';
 import backendAgent from './subagents/backendAgent.js';
 
@@ -21,6 +21,10 @@ const workspacePath = fileURLToPath(new URL('../../', import.meta.url));
 for await (const message of query({
   prompt: `Implement the following implementation plan:\n\n${implementationPlan}`,
   options: {
+    env: {
+      ...process.env,
+      ANTHROPIC_API_KEY: CLAUDE_API_KEY,
+    },
     model:'claude-sonnet-5-5',
     cwd: workspacePath,
     tools: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Agent'],

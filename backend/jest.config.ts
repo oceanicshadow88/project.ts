@@ -5,7 +5,13 @@ export default {
   globalTeardown: './test/testTeardownGlobals.js',
   setupFilesAfterEnv: ['./test/setup/jest-setup.js'],
   transform: {
-    '^.+\\.(js|ts|tsx)$': 'babel-jest',
+    '^.+\\.(js|ts|tsx)$': [
+      'babel-jest',
+      {
+        // Use this Babel config for backend and shared config files outside backend.
+        configFile: require.resolve('./.babelrc'),
+      },
+    ],
   },
   testMatch: [
     '**/__tests__/**/*.test.[jt]s?(x)',

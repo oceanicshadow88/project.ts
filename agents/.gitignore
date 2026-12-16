@@ -1,9 +1,2 @@
-# Dependencies and generated output
-node_modules/
 dist/
 *.log
-
-# Local environment configuration
-.env
-.env.*
-!.env.example
