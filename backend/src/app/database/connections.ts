@@ -1,4 +1,4 @@
-import { tenantConnection, dataConnectionPool } from '../utils/dbContext';
+import { dataConnectionPool } from '../utils/dbContext';
 import mongoose from 'mongoose';
 import * as Tenant from '../model/tenants';
 import config from '../../app/config/app';
@@ -10,18 +10,6 @@ const options = {
   useUnifiedTopology: true,
   maxPoolSize: 10,
   socketTimeoutMS: 30000,
-};
-
-const tenantsDBConnection = async () => {
-  if (!tenantConnection?.connection) {
-    tenantConnection.connection = await mongoose.createConnection(
-      config.tenantsDBConnection,
-      options,
-    );
-  }
-  const tenantModel = await Tenant.getModel(tenantConnection?.connection);
-  await tenantModel.find({});
-  return tenantConnection.connection;
 };
 
 const tenantDBConnection = async (tenant: string) => {
@@ -37,6 +25,13 @@ const tenantDBConnection = async (tenant: string) => {
   }
 
   return dataConnectionPool[tenant];
+};
+
+// TS-74: tenant and identity data (tenants, users, stripe*) now lives in publicdb.
+// It was copied there by TS-72 (console/migrateTenantsToPublicDb.ts). The old
+// tenants DB is no longer read here, so every req.tenantsConnection points at publicdb.
+const tenantsDBConnection = async () => {
+  return tenantDBConnection(PUBLIC_DB);
 };
 
 export { PUBLIC_DB, tenantsDBConnection, tenantDBConnection };
