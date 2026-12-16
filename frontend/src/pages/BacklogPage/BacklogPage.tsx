@@ -371,8 +371,11 @@ export default function BacklogPage() {
   const onSprintComplete = useCallback(
     async (sprintId: string) => {
       const sprintTickets = ticketsBySprintId[sprintId];
-      const statusDone = projectDetails.statuses.find((s) => s.slug === 'done');
-      const incompleteTickets = sprintTickets.filter((ticket) => ticket.status !== statusDone?.id);
+      // Like Jira, tickets in the rightmost column of the sprint's board count as completed
+      const completingSprint = projectDetails.sprints.find((item) => item.id === sprintId);
+      const board = projectDetails.boards.find((item) => item.id === completingSprint?.board);
+      const lastColumnId = board?.statuses.at(-1)?.id;
+      const incompleteTickets = sprintTickets.filter((ticket) => ticket.status !== lastColumnId);
       const incompleteSprints = projectDetails.sprints.filter(
         (sprint) => sprint.status !== 'completed' && sprint.id !== sprintId
       );
