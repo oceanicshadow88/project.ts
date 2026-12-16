@@ -3,8 +3,8 @@
 //
 // Built on the Claude Agent SDK (https://code.claude.com/docs/en/agent-sdk/quickstart)
 //
-// Run directly (from the repo root, or `node testingAgent.ts` inside agents/):
-//   node agents/testingAgent.ts --ticket TS-67 --base origin/develop \
+// Run from agents/, so config/claudeApi.ts finds agents/.env (dotenv reads .env from the current folder):
+//   npm run test-agent -- --ticket TS-67 --base origin/develop \
 //     --criteria "GET /api/v2/projects/:id/api-tokens lists the project's tokens" \
 //     --criteria "Revoked tokens cannot authenticate"
 // or import `runTestingAgent` from the workflow orchestrator.
@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CLAUDE_API_KEY } from './claudeAi.ts';
+import ANTHROPIC_API_KEY from '../config/claudeApi.ts';
 
 export interface TestingInput {
   ticket: string;
@@ -179,12 +179,11 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
   return report;
 }
 
-// The SDK reads its key from ANTHROPIC_API_KEY: it gets CLAUDE_API_KEY (./claudeAi.ts) under that
-// name, and any ANTHROPIC_API_KEY exported in the shell is dropped so it is never used instead.
+// The SDK gets the ANTHROPIC_API_KEY from agents/.env (../config/claudeApi.ts), replacing any
+// ANTHROPIC_API_KEY exported in the shell.
 function agentEnv(): Record<string, string | undefined> {
-  if (!CLAUDE_API_KEY) throw new Error('Missing CLAUDE_API_KEY: set it in agents/.env');
-  const { ANTHROPIC_API_KEY: _exported, ...env } = process.env;
-  return { ...env, ANTHROPIC_API_KEY: CLAUDE_API_KEY, ...mongoTestBinaryEnv() };
+  if (!ANTHROPIC_API_KEY) throw new Error('Missing ANTHROPIC_API_KEY: set it in agents/.env and run the agent from agents/');
+  return { ...process.env, ANTHROPIC_API_KEY, ...mongoTestBinaryEnv() };
 }
 
 // Backend test's in-memory MongoDB server
@@ -212,7 +211,7 @@ function gitRoot(dir: string): string {
   return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim();
 }
 
-// Direct run: `node agents/testingAgent.ts --ticket ... --base ... --criteria ...`
+// Direct run, from agents/: `npm run test-agent -- --ticket ... --base ... --criteria ...`
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
     options: {

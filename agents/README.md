@@ -5,18 +5,22 @@ Agents for the AI development lifecycle (ticket → plan → code → test → r
 
 ```
 agents/
-├── testingAgent.ts   # writes and runs tests for a ticket, reports against its acceptance criteria
-├── claudeAi.ts       # loads CLAUDE_API_KEY from agents/.env, like backend/src/app/config/claudeAi.ts
-└── .env.example      # copy to .env and fill in
+├── testingAgent/
+│   └── testingAgent.ts   # writes and runs tests for a ticket, reports against its acceptance criteria
+├── config/
+│   └── claudeApi.ts      # loads ANTHROPIC_API_KEY from .env, like backend/src/app/config/claudeAi.ts
+├── .env.example          # copy to .env and fill in
+└── package.json, package-lock.json
 ```
 
 ## Testing agent
 
 ```bash
-npm install --prefix agents                # once
-cp agents/.env.example agents/.env         # once, then set CLAUDE_API_KEY in it
+cd agents                                  # always run the agent from here
+npm install                                # once
+cp .env.example .env                       # once, then set ANTHROPIC_API_KEY in it
 
-node agents/testingAgent.ts --ticket TS-67 --base origin/develop \
+npm run test-agent -- --ticket TS-67 --base origin/develop \
   --criteria "GET /api/v2/projects/:id/api-tokens returns the project's tokens, newest first" \
   --criteria "A revoked token can no longer authenticate requests"
 ```
@@ -31,9 +35,10 @@ the project's test commands; `canUseTool` in `testingAgent.ts` denies everything
 
 Exit codes: `0` every criterion passes, `1` failures or bugs found, `2` the agent itself failed.
 
-API key: the agent only uses `CLAUDE_API_KEY`, from `agents/.env` or the environment (as in the
-backend, a value already set in the environment wins). An exported `ANTHROPIC_API_KEY` is ignored,
-and the agent stops with an error if `CLAUDE_API_KEY` is missing.
+API key: `ANTHROPIC_API_KEY`, loaded by `config/claudeApi.ts` the same way the backend loads its
+settings: `dotenv` reads `.env` from the current folder, which is why the agent is run from `agents/`.
+As with `dotenv` in the backend, a key already exported in the shell wins over the file. The agent
+stops with an error if neither has a key.
 
 Settings: `ADLC_MODEL` (default `claude-opus-5-5`). The backend tests' in-memory MongoDB is pinned
 to `MONGOMS_VERSION=6.0.19` and, on Linux, `MONGOMS_ARCHIVE_NAME=mongodb-linux-x86_64-ubuntu2204-6.0.19.tgz`

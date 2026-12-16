@@ -5,7 +5,7 @@
   "description": "AI development lifecycle agents for the TechScrum monorepo",
   "type": "module",
   "scripts": {
-    "test-agent": "node testingAgent.ts"
+    "test-agent": "node testingAgent/testingAgent.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.337",
