@@ -1,6 +1,7 @@
 /* eslint-disable react/jsx-props-no-spreading */
 import React from 'react';
 import { Droppable, Draggable, DraggableProvided } from 'react-beautiful-dnd';
+import { GoTrash } from 'react-icons/go';
 import checkAccess from '../../../../../utils/helpers';
 import styles from './DroppableColumn.module.scss';
 
@@ -13,10 +14,11 @@ interface IDroppableColumn {
   totalTicket: number;
   sprintId: string;
   index?: number;
+  onDelete?: () => void;
 }
 
 export default function DroppableColumn(props: IDroppableColumn) {
-  const { name, id, projectId, children, totalTicket, createBtn, index } = props;
+  const { name, id, projectId, children, totalTicket, createBtn, index, onDelete } = props;
 
   const renderColumn = (dragProvided?: DraggableProvided) => (
     <div
@@ -28,6 +30,17 @@ export default function DroppableColumn(props: IDroppableColumn) {
       <div className={styles.columnInfo} {...dragProvided?.dragHandleProps}>
         <h1 className={styles.name}>{name}</h1>
         <h1 className={styles.num}>{totalTicket}</h1>
+        {onDelete && (
+          <button
+            type="button"
+            className={styles.deleteBtn}
+            onClick={onDelete}
+            aria-label={`Delete ${name} column`}
+            data-testid={`delete-column-${id}`}
+          >
+            <GoTrash size={16} />
+          </button>
+        )}
       </div>
       <Droppable droppableId={id} key={id}>
         {(provided) => {
@@ -59,5 +72,6 @@ export default function DroppableColumn(props: IDroppableColumn) {
 }
 
 DroppableColumn.defaultProps = {
-  index: undefined
+  index: undefined,
+  onDelete: undefined
 };
