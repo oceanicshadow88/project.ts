@@ -19,9 +19,9 @@ async function runOverdueTicketCheck() {
     console.log('=== Starting Overdue Ticket Check Job ===');
     console.log(`Started at: ${new Date().toISOString()}`);
     
-    // Connect to the tenants database
-    await mongoose.connect(config.tenantsDBConnection);
-    console.log('Connected to database');
+    // TS-71: identity + app data both live in publicdb after the tenants merge.
+    await mongoose.connect(config.publicConnection);
+    console.log('Connected to publicdb');
 
     // Run the overdue ticket service
     await OverdueTicketService.checkAndProcessOverdueTickets();

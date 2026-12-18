@@ -16,7 +16,8 @@
  *
  * Default: dry-run (report only). Pass --apply to copy documents into publicdb.
  * Idempotent: upserts by _id (safe to re-run). Does NOT delete the old tenants DB
- * and does NOT change app connections (that is Ticket 2).
+ * (that is TS-71 / decommission-tenants-db) and does not change app connections
+ * (that was TS-74).
  *
  * Usage:
  *   npx ts-node --transpile-only src/app/console/migrateTenantsToPublicDb.ts
@@ -172,7 +173,7 @@ const main = async () => {
     console.log('\n========================================');
     if (apply) {
       console.log(`Done. Processed ~${totalCopied} document write(s) from ${totalSource} source doc(s).`);
-      console.log('Old tenants DB was NOT deleted. App still uses TENANTS_CONNECTION until Ticket 2.');
+      console.log('Old tenants DB was NOT deleted. Use npm run decommission-tenants-db to drop it (TS-71).');
     } else {
       console.log(`Dry-run complete. ${totalSource} document(s) would be copied.`);
       console.log('Re-run with --apply to write into publicdb.');

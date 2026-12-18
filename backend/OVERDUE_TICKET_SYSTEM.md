@@ -138,7 +138,7 @@ Use AWS CLI or console to create the required email templates with appropriate H
 
 ### 4. Environment Variables
 Ensure these are set in your `.env`:
-- `TENANTS_CONNECTION` - MongoDB connection string for tenants
+- `PUBLIC_CONNECTION` - MongoDB connection string for publicdb (app + identity data)
 - `AWS_ACCESS_KEY_ID` - AWS access key for SES
 - `AWS_SECRET_ACCESS_KEY` - AWS secret key for SES
 - `AWS_REGION` - AWS region for SES

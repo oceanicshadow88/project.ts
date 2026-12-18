@@ -16,6 +16,7 @@ export const config = {
   forgotSecret: process.env.FORGET_SECRET ?? '321654',
   accessSecret: process.env.ACCESS_SECRET ?? '',
   //---------------------------v2--------------------------
+  // Deprecated after TS-71: kept only for migrate/decommission console scripts.
   tenantsDBConnection: process.env.TENANTS_CONNECTION ?? '',
   publicConnection: process.env.PUBLIC_CONNECTION ?? '',
   connectTenantOrigin: process.env.CONNECT_TENANT ?? null,
