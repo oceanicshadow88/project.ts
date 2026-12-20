@@ -34,21 +34,22 @@ export interface TestReport {
   testFiles: string[];
 }
 
-const MODEL = process.env.ADLC_MODEL ?? 'claude-opus-5-5';
+export const MODEL = process.env.ADLC_MODEL ?? 'claude-opus-5-5';
 
 // Folders the agent may create or edit files in
-const TEST_DIRS = ['backend/test/', 'frontend/cypress/'];
+export const TEST_DIRS = ['backend/test/', 'frontend/cypress/'];
 
-// Shell commands the agent may run: read-only git, and the project's test runners
-const ALLOWED_COMMANDS = [
-  /^git (diff|log|show|status)( [^;&|<>`$]*)?$/,
-  /^yarn workspace be\.techscrum test( [^;&|<>`$]*)?$/,
+// Shell commands the agent may run: read-only git, and the project's test runners.
+// Arguments may not contain ; & | < > ` $ or line breaks, so commands can't be chained.
+export const ALLOWED_COMMANDS = [
+  /^git (diff|log|show|status)( [^;&|<>`$\n\r]*)?$/,
+  /^yarn workspace be\.techscrum test( [^;&|<>`$\n\r]*)?$/,
   // `yarn workspace fe.techscrum cypress` would run the frontend's "cypress" script (`cypress open`)
   // instead of the program, so Cypress is called directly
-  /^npx cypress run --component --project frontend(?!.*--(record|key))( [^;&|<>`$]*)?$/,
+  /^npx cypress run --component --project frontend(?!.*--(record|key))( [^;&|<>`$\n\r]*)?$/,
 ];
 
-const REPORT_SCHEMA = {
+export const REPORT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['status', 'summary', 'criteria', 'bugs', 'testFiles'],
@@ -118,11 +119,9 @@ Finish with the report: each criterion with pass, fail or untested (and why), th
 it, the bugs you found, and the test files you wrote. status is "pass" only if every criterion
 passes.`;
 
-export async function runTestingAgent(input: TestingInput): Promise<TestReport> {
-  const repoRoot = input.repoRoot ?? gitRoot(process.cwd());
-
-  // Allows writes only inside the test folders and only the listed shell commands
-  const canUseTool: CanUseTool = async (toolName, toolInput) => {
+// Allows writes only inside the test folders and only the listed shell commands
+export function createCanUseTool(repoRoot: string): CanUseTool {
+  return async (toolName, toolInput) => {
     if (['Read', 'Glob', 'Grep'].includes(toolName)) return { behavior: 'allow', updatedInput: toolInput };
     if (toolName === 'Write' || toolName === 'Edit') {
       const rel = path.relative(repoRoot, path.resolve(repoRoot, String(toolInput.file_path ?? '')));
@@ -139,6 +138,11 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
     }
     return { behavior: 'deny', message: `${toolName} is not available to the testing agent.` };
   };
+}
+
+export async function runTestingAgent(input: TestingInput): Promise<TestReport> {
+  const repoRoot = input.repoRoot ?? gitRoot(process.cwd());
+  const canUseTool = createCanUseTool(repoRoot);
 
   const prompt = [
     `Ticket: ${input.ticket}`,
@@ -179,30 +183,15 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
   return report;
 }
 
-// The SDK gets the ANTHROPIC_API_KEY from agents/.env (../config/claudeApi.ts), replacing any
-// ANTHROPIC_API_KEY exported in the shell.
-function agentEnv(): Record<string, string | undefined> {
+// The SDK gets the ANTHROPIC_API_KEY from agents/.env (../config/claudeApi.ts). The rest of the
+// environment is passed on as it is, so the tests the agent runs see the same settings as in the
+// terminal (such as MONGOMS_VERSION / MONGOMS_ARCHIVE_NAME for the backend's in-memory MongoDB).
+export function agentEnv(): Record<string, string | undefined> {
   if (!ANTHROPIC_API_KEY) throw new Error('Missing ANTHROPIC_API_KEY: set it in agents/.env and run the agent from agents/');
-  return { ...process.env, ANTHROPIC_API_KEY, ...mongoTestBinaryEnv() };
+  return { ...process.env, ANTHROPIC_API_KEY };
 }
 
-// Backend test's in-memory MongoDB server
-// - Version 6.0: 7.0 removed the ephemeralForTest storage engine the test setup uses, and the
-//   default, 5.0, needs OpenSSL 1.1.
-// - On Linux, the Ubuntu 22.04 build: mongodb-memory-server 8 picks the Ubuntu 20.04 build on any
-//   Ubuntu from 21.04 on, which needs OpenSSL 1.1 (libcrypto.so.1.1). Ubuntu 22.04 and later only
-//   ship OpenSSL 3, so that binary can't start.
-// Both can be overridden with the MONGOMS_VERSION / MONGOMS_ARCHIVE_NAME environment variables.
-function mongoTestBinaryEnv(): Record<string, string> {
-  const version = process.env.MONGOMS_VERSION ?? '6.0.19';
-  const env: Record<string, string> = { MONGOMS_VERSION: version };
-  const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch as string];
-  if (process.env.MONGOMS_ARCHIVE_NAME) env.MONGOMS_ARCHIVE_NAME = process.env.MONGOMS_ARCHIVE_NAME;
-  else if (process.platform === 'linux' && arch) env.MONGOMS_ARCHIVE_NAME = `mongodb-linux-${arch}-ubuntu2204-${version}.tgz`;
-  return env;
-}
-
-function summarize(input: unknown): string {
+export function summarize(input: unknown): string {
   const i = input as Record<string, unknown>;
   return String(i.command ?? i.file_path ?? i.pattern ?? '').slice(0, 120);
 }
@@ -213,15 +202,23 @@ function gitRoot(dir: string): string {
 
 // Direct run, from agents/: `npm run test-agent -- --ticket ... --base ... --criteria ...`
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({
-    options: {
-      ticket: { type: 'string' },
-      base: { type: 'string', default: 'origin/develop' },
-      criteria: { type: 'string', multiple: true },
-    },
-  });
+  const usage = 'usage: testingAgent.ts --ticket <id> [--base <ref>] --criteria "<text>" [--criteria ...]';
+  let values: { ticket?: string; base?: string; criteria?: string[] };
+  try {
+    ({ values } = parseArgs({
+      options: {
+        ticket: { type: 'string' },
+        base: { type: 'string', default: 'origin/develop' },
+        criteria: { type: 'string', multiple: true },
+      },
+    }));
+  } catch (err) {
+    // Exit with 2 (the agent failed), not Node's default 1, which means "failures or bugs found"
+    console.error(`${err instanceof Error ? err.message : err}\n${usage}`);
+    process.exit(2);
+  }
   if (!values.ticket || !values.criteria?.length) {
-    console.error('usage: testingAgent.ts --ticket <id> [--base <ref>] --criteria "<text>" [--criteria ...]');
+    console.error(usage);
     process.exit(2);
   }
   try {

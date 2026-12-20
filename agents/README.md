@@ -40,7 +40,14 @@ settings: `dotenv` reads `.env` from the current folder, which is why the agent 
 As with `dotenv` in the backend, a key already exported in the shell wins over the file. The agent
 stops with an error if neither has a key.
 
-Settings: `ADLC_MODEL` (default `claude-opus-5-5`). The backend tests' in-memory MongoDB is pinned
-to `MONGOMS_VERSION=6.0.19` and, on Linux, `MONGOMS_ARCHIVE_NAME=mongodb-linux-x86_64-ubuntu2204-6.0.19.tgz`
-(the Ubuntu 22.04 build, which uses OpenSSL 3). Without them, mongodb-memory-server downloads a
-build that needs OpenSSL 1.1, which current Ubuntu doesn't have. Set either variable to override.
+Settings: `ADLC_MODEL` (default `claude-opus-5-5`).
+
+The agent runs the backend tests with the terminal's environment, so the backend's in-memory MongoDB
+must work there first. mongodb-memory-server 8 downloads MongoDB 5.0.8 built for Ubuntu 20.04, which
+needs OpenSSL 1.1; Ubuntu 22.04 and later only have OpenSSL 3. On those, add to `~/.bashrc`:
+
+```bash
+export MONGOMS_VERSION=6.0.19
+export MONGOMS_ARCHIVE_NAME=mongodb-linux-x86_64-ubuntu2204-6.0.19.tgz
+```
+
