@@ -1,5 +1,11 @@
 export type ChatIntent = 'create' | 'search' | 'other';
 
+export enum ChatIntentValue {
+  Create = 'create',
+  Search = 'search',
+  Other = 'other',
+}
+
 // Every field is a name or plain text from the message; "" means the user didn't mention it
 export type ChatTicketFields = {
   title: string;

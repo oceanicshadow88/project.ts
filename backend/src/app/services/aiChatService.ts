@@ -7,6 +7,7 @@ import type {
   TicketPriority,
   TicketSummary,
 } from '../types/aiChat';
+import { ChatIntentValue } from '../types/chatIntentResult';
 import type {
   ChatOptionNames,
   ChatSearchFields,
@@ -164,7 +165,8 @@ const findSearchReply = async (
   const tickets = matchesNothing
     ? []
     : await findBacklogTickets(req.dbConnection, req.tenantsConnection, req.params.id, filters);
-  // findTickets returns the error instead of throwing it
+  // findBacklogTickets forwards errors returned by findTickets.
+  // Throw here so the global error handler can handle the failure.
   if (!Array.isArray(tickets)) {
     throw new Error('Failed to search tickets');
   }
@@ -209,10 +211,10 @@ export const replyToChatMessage = async (req: Request): Promise<AiChatResponse> 
     toOptionNames(options),
   );
 
-  if (intent === 'search') {
+  if (intent === ChatIntentValue.Search) {
     return { status: httpStatus.OK, result: await findSearchReply(req, search, options) };
   }
-  if (intent === 'create') {
+  if (intent === ChatIntentValue.Create) {
     return { status: httpStatus.OK, result: toDraftReply(req, ticket, options) };
   }
   return { status: httpStatus.OK, result: OUT_OF_SCOPE_REPLY };
