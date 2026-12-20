@@ -148,12 +148,12 @@ export const removeStatusFromBoard = async (
   const board = await findProjectBoard(req);
 
   if (!board) {
-    return { status: httpStatus.NOT_FOUND };
+    return { status: httpStatus.BAD_REQUEST };
   }
 
   const boardStatusIds = board.statuses.map((id) => id.toString());
   if (!boardStatusIds.includes(statusId)) {
-    return { status: httpStatus.NOT_FOUND };
+    return { status: httpStatus.BAD_REQUEST };
   }
   // A board needs at least one column
   if (boardStatusIds.length === 1) {
