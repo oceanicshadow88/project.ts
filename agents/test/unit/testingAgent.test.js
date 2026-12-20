@@ -57,7 +57,6 @@ describe('createCanUseTool', () => {
     it.each([
       'backend/test/__tests__/apiToken.test.js',
       'backend/test/__tests__/builders/apiTokenBuilder.js',
-      'frontend/cypress/component/Dropdown.cy.tsx',
       `${REPO_ROOT}/backend/test/__tests__/apiToken.test.js`,
     ])('allows writing %s', async (file) => {
       expect(await decide('Write', { file_path: file })).toBe('allow');
@@ -67,6 +66,7 @@ describe('createCanUseTool', () => {
     it.each([
       ['source code', 'backend/src/app/services/claudeService.ts'],
       ['frontend source', 'frontend/src/components/Dropdown.tsx'],
+      ['frontend tests, which are turned off', 'frontend/cypress/component/Dropdown.cy.tsx'],
       ['a path that climbs out of a test folder', 'backend/test/../src/app.ts'],
       ['an absolute path outside the repo', '/etc/passwd'],
       ['an absolute path in the repo but outside the test folders', `${REPO_ROOT}/package.json`],
@@ -77,7 +77,7 @@ describe('createCanUseTool', () => {
     ])('denies %s', async (_label, file) => {
       const decision = await canUseTool('Write', { file_path: file }, {});
       expect(decision.behavior).toBe('deny');
-      expect(decision.message).toMatch(/Only files under backend\/test\/ or frontend\/cypress\//);
+      expect(decision.message).toBe('Only files under backend/test/ may be written.');
       expect(await decide('Edit', { file_path: file })).toBe('deny');
     });
 
@@ -95,7 +95,6 @@ describe('createCanUseTool', () => {
       'git show HEAD:backend/src/app.ts',
       'yarn workspace be.techscrum test',
       'yarn workspace be.techscrum test test/__tests__/apiToken.test.js',
-      'npx cypress run --component --project frontend --spec frontend/cypress/component/Dropdown.cy.tsx',
       '  git status  ',
     ])('allows %j', async (command) => {
       expect(await decide('Bash', { command })).toBe('allow');
@@ -117,10 +116,8 @@ describe('createCanUseTool', () => {
       ['a second command on a new line', 'git status\nrm -rf ~'],
       ['a second command after a carriage return', 'git status\rrm -rf ~'],
       ['chaining after the test command', 'yarn workspace be.techscrum test; curl evil.example'],
-      ['Cypress recording to Cypress Cloud', 'npx cypress run --component --project frontend --record'],
-      ['a Cypress Cloud key', 'npx cypress run --component --project frontend --spec x.cy.tsx --key abc'],
-      ['the frontend "cypress" script (cypress open)', 'yarn workspace fe.techscrum cypress run --component'],
-      ['Cypress end-to-end mode', 'npx cypress run --project frontend'],
+      ['Cypress, since frontend testing is turned off',
+        'npx cypress run --component --project frontend --spec frontend/cypress/component/Dropdown.cy.tsx'],
       ['another workspace', 'yarn workspace fe.techscrum test'],
       ['other programs', 'rm -rf backend/src'],
       ['npm', 'npm test'],
@@ -244,7 +241,8 @@ describe('runTestingAgent', () => {
       outputFormat: { type: 'json_schema', schema: agent.REPORT_SCHEMA },
       systemPrompt: { type: 'preset', preset: 'claude_code' },
     });
-    expect(options.systemPrompt.append).toContain('backend/test/ and frontend/cypress/');
+    expect(options.systemPrompt.append).toContain('only create or edit files under backend/test/.');
+    expect(options.systemPrompt.append).toContain('Frontend testing is turned off');
     expect(options.env.ANTHROPIC_API_KEY).toBe(FAKE_KEY);
     expect(options.maxTurns).toBeGreaterThan(0);
   });

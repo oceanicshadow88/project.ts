@@ -36,17 +36,14 @@ export interface TestReport {
 
 export const MODEL = process.env.ADLC_MODEL ?? 'claude-opus-5-5';
 
-// Folders the agent may create or edit files in
-export const TEST_DIRS = ['backend/test/', 'frontend/cypress/'];
+// Folders the agent may create or edit files in, backend only
+export const TEST_DIRS = ['backend/test/'];
 
-// Shell commands the agent may run: read-only git, and the project's test runners.
+// Shell commands the agent may run: read-only git, and the backend test runner.
 // Arguments may not contain ; & | < > ` $ or line breaks, so commands can't be chained.
 export const ALLOWED_COMMANDS = [
   /^git (diff|log|show|status)( [^;&|<>`$\n\r]*)?$/,
   /^yarn workspace be\.techscrum test( [^;&|<>`$\n\r]*)?$/,
-  // `yarn workspace fe.techscrum cypress` would run the frontend's "cypress" script (`cypress open`)
-  // instead of the program, so Cypress is called directly
-  /^npx cypress run --component --project frontend(?!.*--(record|key))( [^;&|<>`$\n\r]*)?$/,
 ];
 
 export const REPORT_SCHEMA = {
@@ -94,15 +91,12 @@ implemented a ticket. Your job is to test it independently against the acceptanc
 
 How to work:
 1. Read the change with \`git diff <base>...HEAD\` and the files it touches.
-2. Write tests that check each acceptance criterion through the public behaviour (HTTP API for
-   the backend), not the implementation details.
-   - Backend: Jest + supertest in backend/test/__tests__/, following the existing tests there
-     (app from ../setup/app, db from ../setup/db, builders in ./builders/). Run them with
-     \`yarn workspace be.techscrum test <path relative to backend/>\`.
-   - Frontend: Cypress component tests in frontend/cypress/component/, run with
-     \`npx cypress run --component --project frontend --spec frontend/cypress/component/<file>.cy.tsx\`
-     (the spec path is relative to the repository root).
-     Only add frontend tests when a criterion is about the UI.
+2. Write backend tests that check each acceptance criterion through the HTTP API, not the
+   implementation details: Jest + supertest in backend/test/__tests__/, following the existing
+   tests there (app from ../setup/app, db from ../setup/db, builders in ./builders/). Run them with
+   \`yarn workspace be.techscrum test <path relative to backend/>\`.
+   Frontend testing is turned off: do not write or run frontend tests. Mark a criterion that can
+   only be checked in the UI as untested, with the note "frontend testing is not available".
 3. Run your tests. The backend's global teardown calls process.exit(0), so the exit code is
    always 0: read the test output to see what passed and failed.
 4. When a test fails, decide whether the test or the code is wrong. Fix your own test bugs. Never
@@ -112,8 +106,8 @@ Rules:
 - You can only create or edit files under ${TEST_DIRS.join(' and ')}. Do not edit existing tests;
   add new files (you may add new builders and fixtures).
 - Do not use .only, .skip, xit or similar.
-- Shell commands are limited to read-only git (diff, log, show, status) and the two test
-  commands above, without pipes, redirects or chaining.
+- Shell commands are limited to read-only git (diff, log, show, status) and the backend test
+  command above, without pipes, redirects or chaining.
 
 Finish with the report: each criterion with pass, fail or untested (and why), the tests that cover
 it, the bugs you found, and the test files you wrote. status is "pass" only if every criterion

@@ -25,13 +25,14 @@ npm run test-agent -- --ticket TS-67 --base origin/develop \
   --criteria "A revoked token can no longer authenticate requests"
 ```
 
-The agent reads `git diff <base>...HEAD`, writes Jest tests in `backend/test/__tests__/` (or Cypress
-component tests in `frontend/cypress/` for UI criteria), runs them, and reports each criterion as
-pass, fail or untested, plus any bugs it found. The report is printed and saved to
+The agent reads `git diff <base>...HEAD`, writes Jest tests in `backend/test/__tests__/`, runs them,
+and reports each criterion as pass, fail or untested, plus any bugs it found. Frontend (Cypress)
+testing is turned off for now because those runs were unreliable: criteria that can only be checked
+in the UI are reported as untested, so a ticket with any makes the report `fail`. The report is printed and saved to
 `.adlc/<ticket>/test-report.json`. The workflow orchestrator can call `runTestingAgent()` instead.
 
-It can only write files under `backend/test/` and `frontend/cypress/`, and run read-only `git` and
-the project's test commands; `canUseTool` in `testingAgent.ts` denies everything else.
+It can only write files under `backend/test/`, and run read-only `git` and the backend test
+command; `canUseTool` in `testingAgent.ts` denies everything else.
 
 Exit codes: `0` every criterion passes, `1` failures or bugs found, `2` the agent itself failed.
 
