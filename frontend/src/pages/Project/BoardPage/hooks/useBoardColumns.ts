@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { DropResult } from 'react-beautiful-dnd';
-import { addStatusToBoard, reorderBoardStatuses } from '../../../../api/board/board';
+import {
+  addStatusToBoard,
+  reorderBoardStatuses,
+  removeStatusFromBoard
+} from '../../../../api/board/board';
 import { IBoard } from '../../../../types';
 
 // Holds the selected board and saves column (status) reorders and new columns
@@ -38,5 +42,19 @@ export default function useBoardColumns(projectId: string, onUpdateBoard: (board
     onUpdateBoard(updatedBoard);
   };
 
-  return { boardDetails, setBoardDetails, onColumnDrop, onAddColumn };
+  const onRemoveColumn = async (statusId: string, replacementStatusId?: string) => {
+    if (!boardDetails) {
+      return;
+    }
+    const updatedBoard = await removeStatusFromBoard(
+      boardDetails.id,
+      projectId,
+      statusId,
+      replacementStatusId
+    );
+    setBoardDetails(updatedBoard);
+    onUpdateBoard(updatedBoard);
+  };
+
+  return { boardDetails, setBoardDetails, onColumnDrop, onAddColumn, onRemoveColumn };
 }

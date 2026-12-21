@@ -20,6 +20,8 @@ import checkAccess from '../../../utils/helpers';
 import BoardColumnsPlaceholder from '../../../components/Loading/BoardColumnsPlaceholder';
 import useBoardColumns from './hooks/useBoardColumns';
 import useTicketRanking from './hooks/useTicketRanking';
+import { ModalContext } from '../../../context/ModalProvider';
+import DeleteBoardColumnModal from './components/DeleteBoardColumnModal/DeleteBoardColumnModal';
 
 interface IGroupedTickets {
   status: IStatus;
@@ -34,10 +36,9 @@ export default function BoardPage() {
 
   const [tickets, setTickets] = useState<ISprintTicket[]>([]);
   const [isTicketsLoading, setIsTicketsLoading] = useState(true);
-  const { boardDetails, setBoardDetails, onColumnDrop, onAddColumn } = useBoardColumns(
-    projectId,
-    projectDetails.onUpdateBoard
-  );
+  const { boardDetails, setBoardDetails, onColumnDrop, onAddColumn, onRemoveColumn } =
+    useBoardColumns(projectId, projectDetails.onUpdateBoard);
+  const { showModal } = useContext(ModalContext);
   const { onTicketCreate, onTicketDrop } = useTicketRanking(tickets, setTickets);
   const [selectedSprint, setSelectedSprint] = useState<ISprint | undefined>();
   const [unresolvedQuestionsByTicket, setUnresolvedQuestionsByTicket] = useState<{
@@ -45,6 +46,8 @@ export default function BoardPage() {
   }>({});
 
   const hasSprint = selectedSprint && boardDetails;
+  const canDeleteColumn =
+    checkAccess('edit:boards', projectId) && (boardDetails?.statuses.length ?? 0) > 1;
   const isLoadingProjectDetails = projectDetails.isLoadingDetails;
   const sprintsOptions = useMemo(
     () =>
@@ -121,6 +124,26 @@ export default function BoardPage() {
 
   const onChangeSprint = (e: IMinEvent) => {
     setSelectedSprint(getSprintById(e.target.value as string, projectDetails));
+  };
+
+  // e.g. "in progress" -> "In Progress"
+  const toTitleCase = (text: string) => text.replaceAll(/\b\w/g, (c) => c.toUpperCase());
+
+  const openDeleteColumnModal = (status: IStatus) => {
+    const replacementOptions = (boardDetails?.statuses ?? [])
+      .filter((item) => item.id !== status.id)
+      .map((item) => ({ label: toTitleCase(item.name), value: item.id }));
+
+    showModal(
+      'delete-board-column',
+      <DeleteBoardColumnModal
+        statusName={toTitleCase(status.name)}
+        replacementOptions={replacementOptions}
+        onDelete={(replacementId) =>
+          onRemoveColumn(status.id, replacementId).then(() => fetchSprintTickets())
+        }
+      />
+    );
   };
 
   // 1) initialize selectedSprint
@@ -226,6 +249,9 @@ export default function BoardPage() {
                             totalTicket={groupedSortedTickets.length ?? 0}
                             projectId={projectId}
                             sprintId={selectedSprint?.id}
+                            onDelete={
+                              canDeleteColumn ? () => openDeleteColumnModal(status) : undefined
+                            }
                             createBtn={
                               <CreateBoardTicket
                                 onTicketCreate={(data) => {
