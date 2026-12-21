@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ToolUseBlock } from '@anthropic-ai/sdk/resources/messages';
-import { CLAUDE_API_KEY } from '../config/claudeAi';
+import { CLAUDE_API_KEY } from '../../../../config/claudeAi';
 import { getSystemPrompt, getToolChoice, getTools } from '../utils/aiUtils';
 
 const anthropic = new Anthropic({
