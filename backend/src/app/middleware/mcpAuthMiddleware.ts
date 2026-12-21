@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import status from 'http-status';
-import { PUBLIC_DB, tenantDBConnection } from '../database/connections';
+import { PUBLIC_DB, tenantDBConnection, tenantsDBConnection } from '../database/connections';
 import { authenticateApiToken } from '../services/apiTokenService';
 import { asyncHandler } from '../utils/helper';
 
@@ -14,11 +14,17 @@ export const mcpAuthMiddleware = asyncHandler(async (req: Request, res: Response
   }
 
   const dbConnection = await tenantDBConnection(PUBLIC_DB);
-  const isAuthenticated = await authenticateApiToken(dbConnection, token);
-  if (!isAuthenticated) {
+  const tokenOwner = await authenticateApiToken(dbConnection, token);
+  if (!tokenOwner) {
     res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
     return res.sendStatus(status.UNAUTHORIZED);
   }
+
+  // MCP requests have no Origin header, so the tenant comes from the token
+  req.dbConnection = dbConnection;
+  req.tenantsConnection = await tenantsDBConnection();
+  req.tenantId = tokenOwner.tenant;
+  req.apiToken = { project: tokenOwner.project, createdBy: tokenOwner.createdBy };
 
   return next();
 });

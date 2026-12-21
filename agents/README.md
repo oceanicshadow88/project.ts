@@ -5,20 +5,20 @@ Agents for the AI development lifecycle (ticket → plan → code → test → r
 
 ```
 agents/
+├── codingAgent/          # implements a plan, with frontend and backend subagents
 ├── testingAgent/
 │   └── testingAgent.ts   # writes and runs tests for a ticket, reports against its acceptance criteria
-├── config/
-│   └── claudeApi.ts      # loads ANTHROPIC_API_KEY from .env, like backend/src/app/config/claudeAi.ts
-├── .env.example          # copy to .env and fill in
+├── test/unit/            # unit tests for both agents (npm test)
 └── package.json, package-lock.json
+config/claudeAi.ts        # (repo root) CLAUDE_API_KEY from the root .env, shared with the backend
 ```
 
 ## Testing agent
 
 ```bash
-cd agents                                  # always run the agent from here
+cp .env.example .env                       # once, at the repo root; then set CLAUDE_API_KEY in it
+cd agents
 npm install                                # once
-cp .env.example .env                       # once, then set ANTHROPIC_API_KEY in it
 
 npm run test-agent -- --ticket TS-67 --base origin/develop \
   --criteria "GET /api/v2/projects/:id/api-tokens returns the project's tokens, newest first" \
@@ -36,10 +36,12 @@ command; `canUseTool` in `testingAgent.ts` denies everything else.
 
 Exit codes: `0` every criterion passes, `1` failures or bugs found, `2` the agent itself failed.
 
-API key: `ANTHROPIC_API_KEY`, loaded by `config/claudeApi.ts` the same way the backend loads its
-settings: `dotenv` reads `.env` from the current folder, which is why the agent is run from `agents/`.
-As with `dotenv` in the backend, a key already exported in the shell wins over the file. The agent
-stops with an error if neither has a key.
+API key: `CLAUDE_API_KEY`, from the shared `config/claudeAi.ts` at the repo root, which loads the
+root `.env` whatever folder the agent is started from. A `CLAUDE_API_KEY` exported in the shell wins
+over the file. The agent passes it to the SDK as `ANTHROPIC_API_KEY` (an exported
+`ANTHROPIC_API_KEY` is not used), and stops with an error if there is no key. Run the agents with
+`tsx` (as `npm run test-agent` does), not plain `node`: the shared config uses `__dirname`, which
+plain `node` doesn't provide when an ES module imports it.
 
 Settings: `ADLC_MODEL` (default `claude-opus-5-5`).
 

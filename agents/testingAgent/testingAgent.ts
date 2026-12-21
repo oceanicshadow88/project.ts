@@ -3,7 +3,9 @@
 //
 // Built on the Claude Agent SDK (https://code.claude.com/docs/en/agent-sdk/quickstart)
 //
-// Run from agents/, so config/claudeApi.ts finds agents/.env (dotenv reads .env from the current folder):
+// Run with tsx, not plain node: the shared config/claudeAi.ts uses __dirname, which only exists
+// when tsx loads it (as it does for the coding agent). From agents/, or from anywhere with
+// `npx tsx <path>/agents/testingAgent/testingAgent.ts ...`:
 //   npm run test-agent -- --ticket TS-67 --base origin/develop \
 //     --criteria "GET /api/v2/projects/:id/api-tokens lists the project's tokens" \
 //     --criteria "Revoked tokens cannot authenticate"
@@ -17,7 +19,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import ANTHROPIC_API_KEY from '../config/claudeApi.ts';
+// Shared with the backend and the coding agent
+import { CLAUDE_API_KEY } from '../../config/claudeAi.ts';
 
 export interface TestingInput {
   ticket: string;
@@ -177,12 +180,14 @@ export async function runTestingAgent(input: TestingInput): Promise<TestReport> 
   return report;
 }
 
-// The SDK gets the ANTHROPIC_API_KEY from agents/.env (../config/claudeApi.ts). The rest of the
-// environment is passed on as it is, so the tests the agent runs see the same settings as in the
-// terminal (such as MONGOMS_VERSION / MONGOMS_ARCHIVE_NAME for the backend's in-memory MongoDB).
+// The SDK reads its key from ANTHROPIC_API_KEY: it gets the project's CLAUDE_API_KEY
+// (config/claudeAi.ts, from the root .env) under that name, replacing any exported ANTHROPIC_API_KEY.
+// The rest of the environment is passed on as it is, so the tests the agent runs see the same
+// settings as in the terminal (such as MONGOMS_VERSION / MONGOMS_ARCHIVE_NAME for the backend's
+// in-memory MongoDB).
 export function agentEnv(): Record<string, string | undefined> {
-  if (!ANTHROPIC_API_KEY) throw new Error('Missing ANTHROPIC_API_KEY: set it in agents/.env and run the agent from agents/');
-  return { ...process.env, ANTHROPIC_API_KEY };
+  if (!CLAUDE_API_KEY) throw new Error('Missing CLAUDE_API_KEY: set it in the project root .env');
+  return { ...process.env, ANTHROPIC_API_KEY: CLAUDE_API_KEY };
 }
 
 export function summarize(input: unknown): string {
@@ -194,7 +199,7 @@ function gitRoot(dir: string): string {
   return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim();
 }
 
-// Direct run, from agents/: `npm run test-agent -- --ticket ... --base ... --criteria ...`
+// Direct run: `npm run test-agent -- --ticket ... --base ... --criteria ...` from agents/
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const usage = 'usage: testingAgent.ts --ticket <id> [--base <ref>] --criteria "<text>" [--criteria ...]';
   let values: { ticket?: string; base?: string; criteria?: string[] };

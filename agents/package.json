@@ -3,9 +3,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "coding-agent": "tsx codingAgent/run.ts",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
-    "test-agent": "node testingAgent/testingAgent.ts"
+    "test-agent": "tsx testingAgent/testingAgent.ts"
   },
   "keywords": [],
   "author": "",

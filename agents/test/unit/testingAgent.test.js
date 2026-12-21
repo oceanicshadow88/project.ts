@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const AGENTS_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const AGENT_FILE = path.join(AGENTS_DIR, 'testingAgent', 'testingAgent.ts');
+const TSX = path.join(AGENTS_DIR, 'node_modules', '.bin', 'tsx');
 const REPO_ROOT = '/repo';
 const FAKE_KEY = 'sk-ant-test-key';
 
@@ -26,7 +27,7 @@ async function loadAgent(options = {}) {
   jest.resetModules();
   const query = jest.fn(() => (async function* () { yield* messages; })());
   jest.unstable_mockModule('@anthropic-ai/claude-agent-sdk', () => ({ query }));
-  jest.unstable_mockModule('../../config/claudeApi.ts', () => ({ default: apiKey }));
+  jest.unstable_mockModule('../../../config/claudeAi.ts', () => ({ CLAUDE_API_KEY: apiKey }));
   const agent = await import('../../testingAgent/testingAgent.ts');
   return { agent, query };
 }
@@ -160,7 +161,7 @@ describe('agentEnv', () => {
 
   it.each([undefined, ''])('throws when the key is %j', async (apiKey) => {
     const { agent } = await loadAgent({ apiKey });
-    expect(() => agent.agentEnv()).toThrow('Missing ANTHROPIC_API_KEY');
+    expect(() => agent.agentEnv()).toThrow('Missing CLAUDE_API_KEY');
   });
 });
 
@@ -295,7 +296,7 @@ describe('runTestingAgent', () => {
 
   it('throws before calling the model when there is no API key', async () => {
     const { agent, query } = await loadAgent({ apiKey: undefined });
-    await expect(agent.runTestingAgent(input)).rejects.toThrow('Missing ANTHROPIC_API_KEY');
+    await expect(agent.runTestingAgent(input)).rejects.toThrow('Missing CLAUDE_API_KEY');
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -314,9 +315,9 @@ describe('runTestingAgent', () => {
 });
 
 describe('command line', () => {
-  // Runs the real file in a separate Node process. With missing arguments it exits before any
-  // model call, so no API key is needed and nothing is sent.
-  const run = (...args) => spawnSync(process.execPath, [AGENT_FILE, ...args], { cwd: AGENTS_DIR, encoding: 'utf8' });
+  // Runs the real file in a separate process with tsx, as `npm run test-agent` does. With missing
+  // arguments it exits before any model call, so no API key is used and nothing is sent.
+  const run = (...args) => spawnSync(TSX, [AGENT_FILE, ...args], { cwd: AGENTS_DIR, encoding: 'utf8' });
 
   it.each([
     ['no arguments', []],
