@@ -217,14 +217,12 @@ function ProjectDetailsProvider({ children }: IProjectDetailsProvider) {
 
   const onUpdateBoard = (board: IBoard) => {
     setDetails((prev) => {
-      const knownStatusIds = new Set(prev.statuses.map((item) => item.id));
-      const newStatuses = board.statuses.filter((item) => !knownStatusIds.has(item.id));
+      const boards = prev.boards.map((item) => (board.id === item.id ? board : item));
+      const boardStatuses = boards
+        .flatMap((item) => item.statuses)
+        .filter((status, index, all) => all.findIndex((item) => item.id === status.id) === index);
       const backlog = prev.statuses[prev.statuses.length - 1];
-      return {
-        ...prev,
-        boards: prev.boards.map((item) => (board.id === item.id ? board : item)),
-        statuses: [...prev.statuses.slice(0, -1), ...newStatuses, backlog]
-      };
+      return { ...prev, boards, statuses: [...boardStatuses, backlog] };
     });
   };
 

@@ -462,6 +462,13 @@ router.put('/projects/:projectId/boards/:boardId/statuses',
   boardStatusController.update,
 );
 
+router.delete('/projects/:projectId/boards/:boardId/statuses/:statusId',
+  authenticationTokenMiddleware,
+  permissionMiddleware.permission('edit:boards'),
+  boardStatusValidation.destroy,
+  boardStatusController.destroy,
+);
+
 router.get('/board/:boardId', boardController.showBoard);
 router.get('/sprints/:sprintId/tickets', boardController.showBoardTickets);
 router.get('/sprints/:sprintId/retro', retroBoardController.index);

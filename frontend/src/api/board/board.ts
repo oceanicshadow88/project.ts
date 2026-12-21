@@ -61,3 +61,18 @@ export async function reorderBoardStatuses(
   });
   return res.data;
 }
+
+export async function removeStatusFromBoard(
+  boardId: string,
+  projectId: string,
+  statusId: string,
+  replacementStatusId?: string
+) {
+  const res = await alphaApiV2.delete(
+    `/projects/${projectId}/boards/${boardId}/statuses/${statusId}`,
+    {
+      data: { replacementStatusId }
+    }
+  );
+  return res.data;
+}
