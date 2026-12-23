@@ -1,5 +1,5 @@
 import Anthropic, { ClientOptions } from '@anthropic-ai/sdk';
-import { CLAUDE_API_KEY } from '../config/claudeAi';
+import { CLAUDE_API_KEY } from '../../../../config/claudeAi';
 import type { TicketTitleValidationResult } from '../types/ticketTitleValidationResult';
 import type { ChatIntentResult, ChatOptionNames } from '../types/chatIntentResult';
 import { validateTicketTitleResult } from '../validations/ticketTitleResultValidation';

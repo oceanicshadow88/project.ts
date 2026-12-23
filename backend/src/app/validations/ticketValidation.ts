@@ -8,6 +8,16 @@ const validateProposedTitle = [
   body('title').isString().bail().trim().notEmpty().withMessage('A ticket title is required'),
 ];
 
+const validateTicketKey = [
+  param('ticketKey')
+    .matches(/^[A-Za-z0-9]+-\d+$/)
+    .withMessage('A valid ticket key is required, e.g., "TS-58"'),
+];
+
+const validateStatus = [
+  body('status').isString().bail().trim().notEmpty().withMessage('A ticket status is required'),
+];
+
 const validateSummary = [
   param('projectId').notEmpty().withMessage('projectId is required').isString(),
   query('summaryBy')
@@ -33,4 +43,16 @@ const update = [
 
 const remove = [param('id').notEmpty().isString()];
 
-export { show, store, update, remove, validateSummary, validateEpicSummary, migrateRanks, validateTitle, validateProposedTitle };
+export {
+  show,
+  store,
+  update,
+  remove,
+  validateSummary,
+  validateEpicSummary,
+  migrateRanks,
+  validateTitle,
+  validateProposedTitle,
+  validateTicketKey,
+  validateStatus,
+};

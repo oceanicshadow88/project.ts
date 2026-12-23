@@ -35,6 +35,7 @@ export interface IProjectDetails {
   onUpdateEpic: (id: string, item: any) => void;
   onRemoveEpic: (itemId: string) => void;
   onUpdateStatus: (id: string, item: Partial<IStatus>) => void;
+  onUpdateBoard: (board: IBoard) => void;
 }
 
 const ProjectDetailsContext = createContext<IProjectDetails>({
@@ -83,6 +84,9 @@ const ProjectDetailsContext = createContext<IProjectDetails>({
   },
   onUpdateStatus: (id: string, item: Partial<IStatus>) => {
     return;
+  },
+  onUpdateBoard: (board: IBoard) => {
+    return;
   }
 });
 const ProjectDetailsDispatchContext = createContext<Dispatch<SetStateAction<IProjectDetails>>>(
@@ -120,7 +124,8 @@ function ProjectDetailsProvider({ children }: IProjectDetailsProvider) {
     onUpsertEpic: () => {},
     onUpdateEpic: () => {},
     onRemoveEpic: () => {},
-    onUpdateStatus: () => {}
+    onUpdateStatus: () => {},
+    onUpdateBoard: () => {}
   });
   const [isLoadingDetails, setIsLoadingDetails] = useState(true);
   const { projectId = null } = useParams();
@@ -210,6 +215,17 @@ function ProjectDetailsProvider({ children }: IProjectDetailsProvider) {
     }));
   };
 
+  const onUpdateBoard = (board: IBoard) => {
+    setDetails((prev) => {
+      const boards = prev.boards.map((item) => (board.id === item.id ? board : item));
+      const boardStatuses = boards
+        .flatMap((item) => item.statuses)
+        .filter((status, index, all) => all.findIndex((item) => item.id === status.id) === index);
+      const backlog = prev.statuses[prev.statuses.length - 1];
+      return { ...prev, boards, statuses: [...boardStatuses, backlog] };
+    });
+  };
+
   useEffect(() => {
     // Wait until we know who the current user is, so we can always inject them into the users list
     if (!currentUser || !currentUser.id) {
@@ -229,7 +245,8 @@ function ProjectDetailsProvider({ children }: IProjectDetailsProvider) {
         onUpsertEpic,
         onUpdateEpic,
         onRemoveEpic,
-        onUpdateStatus
+        onUpdateStatus,
+        onUpdateBoard
       }}
     >
       <ProjectDetailsDispatchContext.Provider value={setDetails}>

@@ -9,5 +9,6 @@ declare namespace Express {
     ownerId: string;
     isOwner: boolean;
     domain: string;
+    apiToken?: { project: string; createdBy: string };
   }
 }
