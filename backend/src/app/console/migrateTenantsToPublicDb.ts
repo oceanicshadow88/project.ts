@@ -9,7 +9,6 @@
  *   stripePrices         — billing catalog
  *   stripeSubscriptions  — per-tenant subscriptions
  *   stripeSessions       — checkout sessions
- *   domains              — domain model (if present)
  *
  * Already in publicdb (not copied): projects, tickets, sprints, epics, boards,
  * roles, permissions, comments, etc.
@@ -41,7 +40,6 @@ const TENANTS_IDENTITY_COLLECTIONS = [
   'stripePrices',
   'stripeSubscriptions',
   'stripeSessions',
-  'domains',
 ] as const;
 
 const apply = process.argv.includes('--apply');
