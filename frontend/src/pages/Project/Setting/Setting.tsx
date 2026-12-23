@@ -17,6 +17,7 @@ import Modal from '../../../lib/Modal/Modal';
 import { useForm } from '../../../hooks/Form';
 import Dropdown from '../../../lib/FormV3/Dropdown/Dropdown';
 import ProjectSettingHOC from '../../../components/HOC/ProjectSettingHOC/ProjectSettingHOC';
+import Placeholder from '../../../components/Loading/Placeholder';
 
 export default function Setting() {
   const navigate = useNavigate();
@@ -24,7 +25,8 @@ export default function Setting() {
   const userInfo = useContext(UserContext);
 
   const [userList, setUserList] = useState<any>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [originalData, setOriginalData] = useState<IProjectForm | null>(null);
@@ -51,7 +53,7 @@ export default function Setting() {
   });
 
   const updateFormData = (updateData: IProjectData) => {
-    setLoading(true);
+    setIsSaving(true);
     updateProject(projectId, updateData)
       .then((res: AxiosResponse) => {
         if (!res || !res.data) {
@@ -64,7 +66,7 @@ export default function Setting() {
         });
       })
       .finally(() => {
-        setLoading(false);
+        setIsSaving(false);
       });
   };
 
@@ -130,8 +132,40 @@ export default function Setting() {
         if (e?.response?.status === 403) {
           navigate('/unauthorize');
         }
+      })
+      .finally(() => {
+        setIsLoading(false);
       });
   }, [projectId, userInfo.token, userInfo]);
+
+  const renderDeleteContent = () => {
+    if (isLoading) {
+      return (
+        <>
+          <div className={styles.p}>
+            <Placeholder width="60%" height={16} />
+          </div>
+          <Placeholder width={125} height={30} radius={6} />
+        </>
+      );
+    }
+    return (
+      <>
+        <p className={styles.p}>
+          Delete your project and all of your source data. This is irreversible.
+        </p>
+        <ButtonV2
+          text="DELETE"
+          danger
+          size="button-xs"
+          dataTestId="delete-project"
+          onClick={() => {
+            setShowDeleteModal(true);
+          }}
+        />
+      </>
+    );
+  };
 
   useEffect(() => {
     const getUsersList = async () => {
@@ -149,7 +183,7 @@ export default function Setting() {
         <EditableAvatar
           uploadSuccess={handleUploadSuccess}
           avatarIcon={formFields?.iconUrl.value}
-          loading={!formFields}
+          loading={isLoading}
           addPredefinedIcons
         />
         <div className={[styles.gap, styles.row, 'flex'].join(' ')}>
@@ -160,7 +194,7 @@ export default function Setting() {
             value={formFields.name.value}
             error={formErrors?.name}
             name="name"
-            loading={!formValues}
+            loading={isLoading}
             dataTestId="projectName"
             required
           />
@@ -171,7 +205,7 @@ export default function Setting() {
             value={formFields.key.value}
             error={formErrors?.key}
             name="key"
-            loading={!formValues}
+            loading={isLoading}
             dataTestId="projectKey"
             required
           />
@@ -186,7 +220,7 @@ export default function Setting() {
             error={formErrors?.projectLead}
             placeHolder={userList.find((item) => item.id === formValues?.projectLead)?.name ?? ''}
             name="projectLead"
-            loading={!formValues}
+            loading={isLoading}
             options={userList.map((item) => {
               return {
                 label: item.name,
@@ -203,7 +237,7 @@ export default function Setting() {
             value={formFields.websiteUrl.value}
             error={formErrors?.websiteUrl}
             name="websiteUrl"
-            loading={!formValues}
+            loading={isLoading}
             dataTestId="websiteUrl"
             classes="mt-2"
           />
@@ -216,36 +250,27 @@ export default function Setting() {
             value={formFields.description.value}
             error={formErrors?.description}
             name="description"
-            loading={!formValues}
+            loading={isLoading}
             dataTestId="description"
           />
         </div>
-        <ButtonV2
-          disabled={
-            JSON.stringify(formValues) === JSON.stringify(originalData) ||
-            Object.values(formErrors)?.some((value) => value != null)
-          }
-          text="SAVE CHANGES"
-          onClick={handleClickSave}
-          loading={loading}
-          dataTestId="projectUpdateBtn"
-        />
+        {isLoading ? (
+          <Placeholder width={125} height={42} radius={6} />
+        ) : (
+          <ButtonV2
+            disabled={
+              JSON.stringify(formValues) === JSON.stringify(originalData) ||
+              Object.values(formErrors)?.some((value) => value != null)
+            }
+            text="SAVE CHANGES"
+            onClick={handleClickSave}
+            loading={isSaving}
+            dataTestId="projectUpdateBtn"
+          />
+        )}
       </SettingCard>
       {checkAccess('delete:projects', projectId) && (
-        <SettingCard title="Delete Project">
-          <p className={styles.p}>
-            Delete your project and all of your source data. This is irreversible.
-          </p>
-          <ButtonV2
-            text="DELETE"
-            danger
-            size="button-xs"
-            dataTestId="delete-project"
-            onClick={() => {
-              setShowDeleteModal(true);
-            }}
-          />
-        </SettingCard>
+        <SettingCard title="Delete Project">{renderDeleteContent()}</SettingCard>
       )}
       {showDeleteModal && (
         <Modal classesName={styles.modal}>
