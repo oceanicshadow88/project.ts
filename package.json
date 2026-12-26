@@ -28,7 +28,9 @@
     "prepare": "husky install"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.0.0",
     "concurrently": "^7.1.0",
+    "dotenv": "^16.0.0",
     "husky": "^8.0.1",
     "tsx": "^4.23.16"
   },
