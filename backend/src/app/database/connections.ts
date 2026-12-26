@@ -27,9 +27,8 @@ const tenantDBConnection = async (tenant: string) => {
   return dataConnectionPool[tenant];
 };
 
-// TS-74: tenant and identity data (tenants, users, stripe*) now lives in publicdb.
-// It was copied there by TS-72 (console/migrateTenantsToPublicDb.ts). The old
-// tenants DB is no longer read here, so every req.tenantsConnection points at publicdb.
+// TS-74/TS-71: identity data lives in publicdb. tenantsDBConnection is kept as the
+// historical helper name used by middleware/services; it now always returns publicdb.
 const tenantsDBConnection = async () => {
   return tenantDBConnection(PUBLIC_DB);
 };

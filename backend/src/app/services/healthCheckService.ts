@@ -1,7 +1,7 @@
 export {};
 import { SES } from '@aws-sdk/client-ses';
 import { SESv2 } from '@aws-sdk/client-sesv2';
-const { tenantsDBConnection, tenantDBConnection, PUBLIC_DB } = require('../database/connections');
+const { tenantDBConnection, PUBLIC_DB } = require('../database/connections');
 import config from '../config/app';
 import whois from 'whois-json';
 import awsConfig from '../config/aws';
@@ -46,15 +46,11 @@ const isValidDomain = async (domain: string) => {
 const DB_CONNECTED = 1;
 
 export const healthCheck = async () => {
-  const tenantsDbConnection = await tenantsDBConnection();
-  const tenantDbConnection = await tenantDBConnection(PUBLIC_DB);
+  // TS-71: only publicdb remains after the tenants DB merge (TS-72/TS-74).
+  const publicDbConnection = await tenantDBConnection(PUBLIC_DB);
   const domain = config.mainDomain ?? '';
-  const tenantsDbConnect =
-    tenantsDbConnection.readyState !== DB_CONNECTED
-      ? '\x1b[31mFailed\x1b[0m'
-      : '\x1b[32mSuccess\x1b[0m';
-  const tenantDbConnect =
-    tenantDbConnection.readyState !== DB_CONNECTED
+  const publicDbConnect =
+    publicDbConnection.readyState !== DB_CONNECTED
       ? '\x1b[31mFailed\x1b[0m'
       : '\x1b[32mSuccess\x1b[0m';
 
@@ -65,11 +61,8 @@ export const healthCheck = async () => {
     : await hasAllRequiredTemplates();
   const connectedAws = config.devopsMode ? '\x1b[32mSuccess\x1b[0m' : await hasSES(domain);
   const message =
-    '\nTenantsDb Connect: ' +
-    tenantsDbConnect +
-    ' \n' +
-    'TenantDb Connect: ' +
-    tenantDbConnect +
+    '\nPublicDb Connect: ' +
+    publicDbConnect +
     '\n' +
     `Domain(${domain}) Connect: ${validDomain}` +
     `\nAWS SES: ${connectedAws}\n` +
