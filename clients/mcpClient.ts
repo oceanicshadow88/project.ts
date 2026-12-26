@@ -42,6 +42,8 @@ export async function connectMcpClient() {
 
   return {
     getTicket: (ticketKey: string) => callTool<Ticket>('get_ticket', { ticketKey }),
+    updateTicketStatus: (ticketKey: string, status: string) =>
+      callTool<{ key: string; status: string }>('update_ticket_status', { ticketKey, status }),
     close: () => client.close(),
   };
 }

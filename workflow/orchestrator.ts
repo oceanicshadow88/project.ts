@@ -7,6 +7,9 @@ export async function runWorkflow(ticketKey: string): Promise<void> {
   try {
     const ticket = await mcp.getTicket(ticketKey);
     console.log(JSON.stringify(ticket, null, 2));
+
+    const updated = await mcp.updateTicketStatus(ticketKey, 'In Progress');
+    console.log(`${updated.key} status: ${updated.status}`);
   } finally {
     await mcp.close();
   }
