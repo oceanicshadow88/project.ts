@@ -1,6 +1,12 @@
 // Coordinates the agents and controls the ADLC workflow.
 import { connectMcpClient, type Ticket } from '../clients/mcpClient';
 import { runCodingAgent } from '../agents/codingAgent/codingAgent';
+import { runTestingAgent } from '../agents/testingAgent/testingAgent';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 
 // Temporary: there is no planning agent yet, so the ticket itself is used as the plan.
 const toPlan = (ticket: Ticket): string =>
@@ -27,4 +33,27 @@ export async function runWorkflow(ticketKey: string): Promise<void> {
     throw new Error(`Coding agent failed: ${result?.subtype ?? 'no result'}`);
   }
   console.log(`Coding agent finished in ${result.num_turns} turns`);
+
+  const report = await runTestingAgent({
+    ticket: ticket.key,
+    baseRef: 'origin/develop',
+    criteria: [ticket.description.trim() || ticket.title],
+    repoRoot,
+  });
+  const reportPath = path.join(repoRoot, '.adlc', ticketKey, 'test-report.json');
+  await mkdir(path.dirname(reportPath), { recursive: true });
+  await writeFile(reportPath, JSON.stringify(report, null, 2));
+  console.log(`Testing agent ${report.status}: ${report.summary}\nReport: ${reportPath}`);
+
+  // Temporary: frontend testing is off, so the testing agent marks UI-only criteria as untested
+  // with this note. They are skipped; any other untested criterion is still a failure.
+  const notPassed = report.criteria.filter((c) => c.status !== 'pass');
+  const onlyFrontendSkipped = notPassed.every((c) =>
+    c.status === 'untested' && /frontend testing is not available/i.test(c.notes));
+
+  // An empty criteria list means nothing was tested, so it does not pass.
+  if (report.bugs.length > 0 || report.criteria.length === 0 || !onlyFrontendSkipped) {
+    throw new Error(`Testing agent did not pass. See ${reportPath}`);
+  }
+  if (notPassed.length > 0) console.log('Frontend testing skipped; continuing workflow.');
 }
