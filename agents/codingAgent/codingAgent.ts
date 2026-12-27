@@ -32,7 +32,9 @@ export async function runCodingAgent(
 Implement the supplied plan by making actual code changes.
 Delegate frontend work to frontend-agent and backend work to backend-agent when needed.
 Wait for delegated work to finish, then integrate the changes.
-Summarize changed files, validation results, and remaining issues.`,
+Summarize changed files, validation results, and remaining issues.
+End your reply with one line "COMMIT: <what was changed>", under 50 characters, as plain text without markdown,
+describing the actual code changes.`,
       agents: {
         'frontend-agent': frontendAgent,
         'backend-agent': backendAgent,

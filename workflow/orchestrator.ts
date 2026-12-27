@@ -26,6 +26,21 @@ function createBranch(ticket: Ticket): string {
   return branch;
 }
 
+// Commits everything the agents changed as "<ticket key>: <what was changed>"
+function commitChanges(ticket: Ticket, agentReply: string): void {
+  // createBranch required a clean tree, so every change here comes from this run
+  git('add', '--all');
+  if (!git('status', '--porcelain')) {
+    console.log('No changes to commit.');
+    return;
+  }
+  // The coding agent ends its reply with a "COMMIT:" line
+  const summary = agentReply.match(/^\s*COMMIT:[ \t]*(\S.*)$/m)?.[1] ?? ticket.title;
+  const message = `${ticket.key}: ${summary.replace(/\s+/g, ' ').trim()}`;
+  git('commit', '--message', message);
+  console.log(`Committed: ${message}`);
+}
+
 // Temporary: there is no planning agent yet, so the ticket itself is used as the plan.
 const toPlan = (ticket: Ticket): string =>
   `${ticket.key}: ${ticket.title}\n\n${ticket.description}`;
@@ -76,4 +91,6 @@ export async function runWorkflow(ticketKey: string): Promise<void> {
     throw new Error(`Testing agent did not pass. See ${reportPath}`);
   }
   if (notPassed.length > 0) console.log('Frontend testing skipped; continuing workflow.');
+
+  commitChanges(ticket, result.result);
 }
