@@ -117,7 +117,7 @@ export default function RetroPage() {
 
   if (projectDetails.isLoadingDetails) {
     return (
-      <ProjectHOC title="Board">
+      <ProjectHOC title="Retro">
         <div className={styles.boardMainContainer}>
           <BoardColumnsPlaceholder
             columns={3}
@@ -200,7 +200,7 @@ export default function RetroPage() {
   });
 
   return (
-    <ProjectHOC title="Board">
+    <ProjectHOC title="Retro">
       {isRetroLoading && (
         <div className={styles.boardMainContainer}>
           <BoardColumnsPlaceholder
