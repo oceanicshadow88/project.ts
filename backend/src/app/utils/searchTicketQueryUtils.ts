@@ -1,9 +1,15 @@
 import escapeStringRegexp from 'escape-string-regexp';
 import { Request } from 'express';
 
+const PRIORITIES = ['Highest', 'High', 'Medium', 'Low', 'Lowest'];
+
 export const buildSearchTicketQuery = (req: Request) => {
-  const { title, taskTypes, users } = req.query;
+  const { title, taskTypes, users, priority } = req.query;
   let filter: any = {};
+  // Optional; absent or "All" leaves the default (unfiltered) behavior
+  if (typeof priority === 'string' && PRIORITIES.includes(priority)) {
+    filter.priority = priority;
+  }
   if (title) {
     const escapeRegex = escapeStringRegexp(title.toString());
     const regex = new RegExp(escapeRegex, 'i');
