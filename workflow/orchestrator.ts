@@ -3,7 +3,8 @@ import { connectMcpClient, type Ticket } from '../clients/mcpClient';
 import { runCodingAgent } from '../agents/codingAgent/codingAgent';
 import { runTestingAgent } from '../agents/testingAgent/testingAgent';
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -11,6 +12,13 @@ const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 
 const git = (...args: string[]): string =>
   execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' }).trim();
+
+// Runs a GitHub CLI command in the repo; prompts are disabled so the workflow never waits for input
+const gh = (...args: string[]): string => execFileSync('gh', args, {
+  cwd: repoRoot,
+  encoding: 'utf8',
+  env: { ...process.env, GH_PROMPT_DISABLED: '1' },
+}).trim();
 
 // Creates bug/<key> for bug tickets, feature/<key> for all others, from the latest origin/develop
 function createBranch(ticket: Ticket): string {
@@ -41,17 +49,62 @@ function commitChanges(ticket: Ticket, agentReply: string): void {
   console.log(`Committed: ${message}`);
 }
 
+async function pushAndCreatePr(ticket: Ticket, branch: string): Promise<string | undefined> {
+  if (git('branch', '--show-current') !== branch) {
+    throw new Error(`Expected branch ${branch} before publishing.`);
+  }
+  if (git('rev-list', '--count', 'origin/develop..HEAD') === '0') {
+    console.log('No commits ahead of origin/develop; skipping push and PR.');
+    return;
+  }
+
+  const repository = git('remote', 'get-url', 'origin');
+  // Never force-push or publish another branch.
+  git('push', '--set-upstream', 'origin', `HEAD:refs/heads/${branch}`);
+
+  const existing = JSON.parse(gh('pr', 'list', '--repo', repository,
+    '--head', branch, '--base', 'develop', '--state', 'open', '--json', 'url')) as { url: string }[];
+  if (existing.length > 0) {
+    console.log(`Updated existing PR: ${existing[0].url}`);
+    return existing[0].url;
+  }
+
+  const directory = await mkdtemp(path.join(tmpdir(), 'adlc-pr-'));
+  try {
+    const bodyPath = path.join(directory, 'body.md');
+    const body = [
+      `Ticket: ${ticket.key} — ${ticket.title}`,
+      '',
+      '## Changes',
+      git('log', '--format=%s', 'origin/develop..HEAD'),
+      '',
+      'Planning and review agent integration is pending.',
+    ].join('\n');
+    await writeFile(bodyPath, body);
+    const url = gh('pr', 'create', '--repo', repository, '--base', 'develop', '--head', branch,
+      '--title', `${ticket.key}: ${ticket.title}`, '--body-file', bodyPath);
+    console.log(`Created PR: ${url}`);
+    return url;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 // Temporary: there is no planning agent yet, so the ticket itself is used as the plan.
 const toPlan = (ticket: Ticket): string =>
   `${ticket.key}: ${ticket.title}\n\n${ticket.description}`;
 
 export async function runWorkflow(ticketKey: string): Promise<void> {
+  // Check the GitHub CLI login first, so a logged-out user is stopped before any work is done
+  gh('auth', 'status');
+
   const mcp = await connectMcpClient();
   let ticket: Ticket;
+  let branch: string;
 
   try {
     ticket = await mcp.getTicket(ticketKey);
-    const branch = createBranch(ticket);
+    branch = createBranch(ticket);
     console.log(`Created branch ${branch}`);
     const updated = await mcp.updateTicketStatus(ticketKey, 'In Progress');
     console.log(`${updated.key} status: ${updated.status}`);
@@ -93,4 +146,14 @@ export async function runWorkflow(ticketKey: string): Promise<void> {
   if (notPassed.length > 0) console.log('Frontend testing skipped; continuing workflow.');
 
   commitChanges(ticket, result.result);
+  const prUrl = await pushAndCreatePr(ticket, branch);
+  if (prUrl) {
+    const reviewMcp = await connectMcpClient();
+    try {
+      const updated = await reviewMcp.updateTicketStatus(ticketKey, 'Review');
+      console.log(`${updated.key} status: ${updated.status}`);
+    } finally {
+      await reviewMcp.close();
+    }
+  }
 }
