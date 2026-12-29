@@ -1,10 +1,8 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
-const ts = require('../../agents/node_modules/typescript');
+const ts = require('typescript');
 
 // Load the workflow with fake processes and agents: these tests never push or call GitHub.
 function workflow({ existing = [], ahead = '1', pushError = false, testFailure = false, changedBranch = false, authError = false, prError = false, reviewError = false } = {}) {
@@ -61,62 +59,62 @@ test('commits, pushes the ticket branch and creates a regular PR against develop
   await run();
   const push = calls.findIndex(c => c[0] === 'git' && c[1] === 'push');
   const create = calls.findIndex(c => c[0] === 'gh' && c[2] === 'create');
-  assert.ok(push > calls.findIndex(c => c[1] === 'commit'));
-  assert.ok(create > push);
-  assert.deepEqual(calls[push].slice(2), ['--set-upstream', 'origin', 'HEAD:refs/heads/bug/PRO-20']);
-  assert.ok(!calls[create].includes('--draft'));
-  assert.equal(calls[create][calls[create].indexOf('--base') + 1], 'develop');
-  assert.ok(calls[create].includes('--body-file'));
+  expect(push).toBeGreaterThan(calls.findIndex(c => c[1] === 'commit'));
+  expect(create).toBeGreaterThan(push);
+  expect(calls[push].slice(2)).toEqual(['--set-upstream', 'origin', 'HEAD:refs/heads/bug/PRO-20']);
+  expect(calls[create]).not.toContain('--draft');
+  expect(calls[create][calls[create].indexOf('--base') + 1]).toBe('develop');
+  expect(calls[create]).toContain('--body-file');
   const body = writes.find(w => w[0].endsWith('body.md'))[1];
-  assert.match(body, /PRO-20: Fix page title/);
+  expect(body).toMatch(/PRO-20: Fix page title/);
   // The test report stays in .adlc and is not published
-  assert.doesNotMatch(body, /Backend checks passed|Validation/);
-  assert.ok(calls.some(c => c[0] === 'rm'));
-  assert.ok(calls.findIndex(c => c[0] === 'mcp' && c[3] === 'Review') > create);
+  expect(body).not.toMatch(/Backend checks passed|Validation/);
+  expect(calls.some(c => c[0] === 'rm')).toBe(true);
+  expect(calls.findIndex(c => c[0] === 'mcp' && c[3] === 'Review')).toBeGreaterThan(create);
 });
 test('reuses an existing PR', async () => {
   const { run, calls } = workflow({ existing: [{ url: 'https://github.com/example/project/pull/20' }] });
   await run();
-  assert.ok(calls.some(c => c[1] === 'push'));
-  assert.ok(!calls.some(c => c[0] === 'gh' && c[2] === 'create'));
-  assert.ok(calls.some(c => c[0] === 'mcp' && c[3] === 'Review'));
+  expect(calls.some(c => c[1] === 'push')).toBe(true);
+  expect(calls.some(c => c[0] === 'gh' && c[2] === 'create')).toBe(false);
+  expect(calls.some(c => c[0] === 'mcp' && c[3] === 'Review')).toBe(true);
 });
 test('skips publishing when the branch has no commits ahead', async () => {
   const { run, calls } = workflow({ ahead: '0' });
   await run();
-  assert.ok(!calls.some(c => c[1] === 'push' || (c[0] === 'gh' && c[1] === 'pr')));
+  expect(calls.some(c => c[1] === 'push' || (c[0] === 'gh' && c[1] === 'pr'))).toBe(false);
 });
 test('does not create a PR when push fails', async () => {
   const { run, calls } = workflow({ pushError: true });
-  await assert.rejects(run(), /Push rejected/);
-  assert.ok(!calls.some(c => c[0] === 'gh' && c[2] === 'create'));
+  await expect(run()).rejects.toThrow(/Push rejected/);
+  expect(calls.some(c => c[0] === 'gh' && c[2] === 'create')).toBe(false);
 });
 test('does not publish failed tests', async () => {
   const { run, calls } = workflow({ testFailure: true });
-  await assert.rejects(run(), /Testing agent did not pass/);
-  assert.ok(!calls.some(c => c[1] === 'push' || (c[0] === 'gh' && c[1] === 'pr')));
+  await expect(run()).rejects.toThrow(/Testing agent did not pass/);
+  expect(calls.some(c => c[1] === 'push' || (c[0] === 'gh' && c[1] === 'pr'))).toBe(false);
 });
 test('refuses publishing from an unexpected branch', async () => {
   const { run, calls } = workflow({ changedBranch: true });
-  await assert.rejects(run(), /Expected branch/);
-  assert.ok(!calls.some(c => c[1] === 'push' || (c[0] === 'gh' && c[1] === 'pr')));
+  await expect(run()).rejects.toThrow(/Expected branch/);
+  expect(calls.some(c => c[1] === 'push' || (c[0] === 'gh' && c[1] === 'pr'))).toBe(false);
 });
 test('stops before any work when gh is not logged in', async () => {
   const { run, calls } = workflow({ authError: true });
-  await assert.rejects(run(), /Not logged in/);
-  assert.ok(!calls.some(c => c[0] === 'git'));
+  await expect(run()).rejects.toThrow(/Not logged in/);
+  expect(calls.some(c => c[0] === 'git')).toBe(false);
 });
 
 test('does not move the ticket to Review without a PR', async () => {
   for (const options of [{ ahead: '0' }, { pushError: true }, { prError: true }, { testFailure: true }]) {
     const { run, calls } = workflow(options);
     if (options.ahead === '0') await run();
-    else await assert.rejects(run());
-    assert.ok(!calls.some(c => c[0] === 'mcp' && c[3] === 'Review'));
+    else await expect(run()).rejects.toThrow();
+    expect(calls.some(c => c[0] === 'mcp' && c[3] === 'Review')).toBe(false);
   }
 });
 test('reports status update failure and closes the second MCP connection', async () => {
   const { run, calls } = workflow({ reviewError: true });
-  await assert.rejects(run(), /Review update failed/);
-  assert.equal(calls.filter(c => c[0] === 'mcp' && c[1] === 'close').length, 2);
+  await expect(run()).rejects.toThrow(/Review update failed/);
+  expect(calls.filter(c => c[0] === 'mcp' && c[1] === 'close')).toHaveLength(2);
 });
