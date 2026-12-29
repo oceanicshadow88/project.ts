@@ -10,6 +10,7 @@
     "frontend"
   ],
   "scripts": {
+    "adlc": "tsx cli.ts",
     "setup": "yarn install && yarn build:backend && yarn workspace be.techscrum setup",
     "predev": "lsof -ti:3000 -ti:8000 | xargs kill -9 2>/dev/null || true",
     "dev": "concurrently -n backend,frontend -c blue,green \"yarn workspace be.techscrum dev\" \"yarn workspace fe.techscrum start\"",
@@ -27,8 +28,11 @@
     "prepare": "husky install"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.0.0",
     "concurrently": "^7.1.0",
-    "husky": "^8.0.1"
+    "dotenv": "^16.0.0",
+    "husky": "^8.0.1",
+    "tsx": "^4.23.16"
   },
   "resolutions": {
     "eslint-plugin-jsx-a11y": "6.7.1",

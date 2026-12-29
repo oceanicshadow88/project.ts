@@ -200,7 +200,8 @@ function gitRoot(dir: string): string {
 }
 
 // Direct run: `npm run test-agent -- --ticket ... --base ... --criteria ...` from agents/
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Wrapped in a function: top-level await would stop the orchestrator from importing this file
+async function runFromCommandLine(): Promise<void> {
   const usage = 'usage: testingAgent.ts --ticket <id> [--base <ref>] --criteria "<text>" [--criteria ...]';
   let values: { ticket?: string; base?: string; criteria?: string[] };
   try {
@@ -232,4 +233,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`testing agent failed: ${err instanceof Error ? err.message : err}`);
     process.exit(2);
   }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void runFromCommandLine();
 }
