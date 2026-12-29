@@ -5,7 +5,10 @@ export const buildSearchTicketQuery = (data?: IFilterData) => {
     return '';
   }
   const searchQuery: string[] = [];
-  const { title, labelIds, ticketTypesIds, ticketEpicsIds, userIds } = data;
+  const { title, labelIds, ticketTypesIds, ticketEpicsIds, userIds, priority } = data;
+  if (priority) {
+    searchQuery.push(`priority=${priority}`);
+  }
   if (title) {
     searchQuery.push(`title=${title}`);
   }

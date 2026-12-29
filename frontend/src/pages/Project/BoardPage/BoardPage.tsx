@@ -230,7 +230,7 @@ export default function BoardPage() {
                 }}
               />
             </div>
-            <BoardToolbar onChangeFilter={onChangeFilter} />
+            <BoardToolbar onChangeFilter={onChangeFilter} showPriorityFilter />
             <div
               className="relative flex justify-start flex-row overflow-x-auto"
               style={{ maxWidth: '1920px' }}

@@ -11,6 +11,14 @@ import { ProjectDetailsContext } from '../../../context/ProjectDetailsProvider';
 import TicketEpicFilter from './components/TicketEpicFilter/TicketEpicFilter';
 import ShowCompletedSprintsCheckbox from './components/ShowCompletedSprintsCheckbox/ShowCompletedSprintsCheckbox';
 import useIsStickyElementPinned from '../../../hooks/useIsStickyElementPinned';
+import Dropdown from '../../../lib/FormV3/Dropdown/Dropdown';
+
+const PRIORITY_OPTIONS = [
+  { label: 'All', value: 'all' },
+  { label: 'High', value: 'High' },
+  { label: 'Medium', value: 'Medium' },
+  { label: 'Low', value: 'Low' }
+];
 
 export interface IFilterData {
   userIds: string[] | null;
@@ -18,10 +26,12 @@ export interface IFilterData {
   ticketEpicsIds: string[] | null;
   labelIds: string[] | null;
   title: string;
+  priority?: string | null;
 }
 
 interface IBoardToolbarProps {
   onChangeFilter: (filterData: IFilterData) => void;
+  showPriorityFilter?: boolean;
   actions?: React.ReactNode;
   showCompletedSprints?: {
     checked: boolean;
@@ -30,7 +40,8 @@ interface IBoardToolbarProps {
 }
 
 function BoardToolbar(props: IBoardToolbarProps) {
-  const { onChangeFilter, actions, showCompletedSprints } = props;
+  const { onChangeFilter, actions, showCompletedSprints, showPriorityFilter } = props;
+  const [selectedPriority, setSelectedPriority] = useState<string>('all');
   const [selectedUsers, setSelectedUsers] = useState<any[]>([]);
   const [selectedLabels, setSelectedLabels] = useState<ILabelData[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<ITypes[]>([]);
@@ -54,9 +65,10 @@ function BoardToolbar(props: IBoardToolbarProps) {
       ticketTypesIds: selectedTypes.length === 0 ? null : selectedTypes.map((item) => item.id),
       ticketEpicsIds: selectedEpics.length === 0 ? null : selectedEpics.map((item) => item.id),
       labelIds: selectedLabels.length === 0 ? null : selectedLabels.map((item) => item.id),
-      title: inputQuery
+      title: inputQuery,
+      priority: selectedPriority === 'all' ? null : selectedPriority
     });
-  }, [selectedUsers, selectedTypes, selectedEpics, selectedLabels, inputQuery]);
+  }, [selectedUsers, selectedTypes, selectedEpics, selectedLabels, inputQuery, selectedPriority]);
 
   return (
     <div
@@ -94,6 +106,19 @@ function BoardToolbar(props: IBoardToolbarProps) {
         />
       )}
       <TicketLabelFilter selectedLabels={selectedLabels} setSelectedLabels={setSelectedLabels} />
+      {showPriorityFilter && (
+        <div style={{ minWidth: '140px' }}>
+          <Dropdown
+            label="Priority"
+            dataTestId="priority-filter"
+            name="priority"
+            value={selectedPriority}
+            options={PRIORITY_OPTIONS}
+            onValueChanged={(e) => setSelectedPriority(e.target.value as string)}
+            onValueBlur={() => {}}
+          />
+        </div>
+      )}
       {actions && <div className={styles.addNewButtonContainer}>{actions}</div>}
     </div>
   );
