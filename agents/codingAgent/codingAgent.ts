@@ -33,6 +33,7 @@ Implement the supplied plan by making actual code changes.
 Delegate frontend work to frontend-agent and backend work to backend-agent when needed.
 Wait for delegated work to finish, then integrate the changes.
 Summarize changed files, validation results, and remaining issues.
+Include one plain-text line "SUMMARY: <a short description of the implemented changes>" for the PR summary.
 End your reply with one line "COMMIT: <what was changed>", under 50 characters, as plain text without markdown,
 describing the actual code changes.`,
       agents: {

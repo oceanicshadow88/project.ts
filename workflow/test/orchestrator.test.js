@@ -5,13 +5,12 @@ const { pathToFileURL } = require('node:url');
 const ts = require('typescript');
 
 // Load the workflow with fake processes and agents: these tests never push or call GitHub.
-function workflow({ existing = [], ahead = '1', pushError = false, testFailure = false, changedBranch = false, authError = false, prError = false, reviewError = false } = {}) {
+function workflow({ existing = [], ahead = '1', pushError = false, testFailure = false, changedBranch = false, authError = false, prError = false, reviewError = false, frontendSkipped = false, agentReply = 'SUMMARY: Updated the Retro page heading.\nCOMMIT: Fix page title' } = {}) {
   const calls = [];
-  const writes = [];
   let statuses = 0;
   const ticket = { key: 'PRO-20', title: 'Fix page title', description: 'Page title is Retro', type: 'bug' };
   const report = { status: testFailure ? 'fail' : 'pass', summary: 'Backend checks passed',
-    criteria: [{ criterion: 'Correct title', status: testFailure ? 'fail' : 'pass', notes: '', tests: [] }], bugs: [], testFiles: [] };
+    criteria: [{ criterion: 'Correct title', status: testFailure ? 'fail' : frontendSkipped ? 'untested' : 'pass', notes: frontendSkipped ? 'Frontend testing is not available' : '', tests: [] }], bugs: [], testFiles: [] };
   const execFileSync = (command, args) => {
     calls.push([command, ...args]);
     if (command === 'git') {
@@ -44,18 +43,17 @@ function workflow({ existing = [], ahead = '1', pushError = false, testFailure =
         if (reviewError && status === 'Review') throw new Error('Review update failed');
         return { key, status };
       }, close: async () => { calls.push(['mcp', 'close']); } }) };
-      if (name.includes('codingAgent/codingAgent')) return { runCodingAgent: async () => ({ subtype: 'success', num_turns: 1, result: 'COMMIT: Fix page title' }) };
+      if (name.includes('codingAgent/codingAgent')) return { runCodingAgent: async () => ({ subtype: 'success', num_turns: 1, result: agentReply }) };
       if (name.includes('testingAgent/testingAgent')) return { runTestingAgent: async () => report };
       if (name === 'node:child_process') return { execFileSync };
-      if (name === 'node:fs/promises') return { mkdir: async () => {}, mkdtemp: async () => '/tmp/adlc-pr-test', writeFile: async (...args) => writes.push(args), rm: async (...args) => calls.push(['rm', ...args]) };
       return require(name);
     },
   });
-  return { run: () => exports.runWorkflow(ticket.key), calls, writes };
+  return { run: () => exports.runWorkflow(ticket.key), calls };
 }
 
 test('commits, pushes the ticket branch and creates a regular PR against develop', async () => {
-  const { run, calls, writes } = workflow();
+  const { run, calls } = workflow();
   await run();
   const push = calls.findIndex(c => c[0] === 'git' && c[1] === 'push');
   const create = calls.findIndex(c => c[0] === 'gh' && c[2] === 'create');
@@ -64,12 +62,15 @@ test('commits, pushes the ticket branch and creates a regular PR against develop
   expect(calls[push].slice(2)).toEqual(['--set-upstream', 'origin', 'HEAD:refs/heads/bug/PRO-20']);
   expect(calls[create]).not.toContain('--draft');
   expect(calls[create][calls[create].indexOf('--base') + 1]).toBe('develop');
-  expect(calls[create]).toContain('--body-file');
-  const body = writes.find(w => w[0].endsWith('body.md'))[1];
-  expect(body).toMatch(/PRO-20: Fix page title/);
-  // The test report stays in .adlc and is not published
-  expect(body).not.toMatch(/Backend checks passed|Validation/);
-  expect(calls.some(c => c[0] === 'rm')).toBe(true);
+  const body = calls[create][calls[create].indexOf('--body') + 1];
+  expect(body.startsWith('## Summary\n')).toBe(true);
+  expect(body).toContain('## Summary\nUpdated the Retro page heading.');
+  expect(body).toContain('## Changes');
+  expect(calls.some(c => c[0] === 'git' && c.includes('--format=- %s'))).toBe(true);
+  expect(body).toContain('## Testing\n\n- PASS: Correct title');
+  expect(body).not.toContain('Acceptance criteria:');
+  expect(body).not.toContain('Backend checks passed');
+  expect(body).not.toContain('manual verification');
   expect(calls.findIndex(c => c[0] === 'mcp' && c[3] === 'Review')).toBeGreaterThan(create);
 });
 test('reuses an existing PR', async () => {
@@ -117,4 +118,20 @@ test('reports status update failure and closes the second MCP connection', async
   const { run, calls } = workflow({ reviewError: true });
   await expect(run()).rejects.toThrow(/Review update failed/);
   expect(calls.filter(c => c[0] === 'mcp' && c[1] === 'close')).toHaveLength(2);
+});
+
+test('falls back to the ticket title when the coding agent omits SUMMARY', async () => {
+  const { run, calls } = workflow({ agentReply: 'COMMIT: Fix page title' });
+  await run();
+  const create = calls.find(c => c[0] === 'gh' && c[2] === 'create');
+  expect(create[create.indexOf('--body') + 1]).toContain('## Summary\nFix page title');
+});
+
+test('labels skipped frontend checks as untested in the PR', async () => {
+  const { run, calls } = workflow({ frontendSkipped: true });
+  await run();
+  const create = calls.find(c => c[0] === 'gh' && c[2] === 'create');
+  const body = create[create.indexOf('--body') + 1];
+  expect(body).toContain('- UNTESTED: Correct title');
+  expect(body).not.toContain('Frontend testing is not available');
 });

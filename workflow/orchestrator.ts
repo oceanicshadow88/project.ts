@@ -1,12 +1,9 @@
 // Coordinates the agents and controls the ADLC workflow.
 import { connectMcpClient, type Ticket } from '../clients/mcpClient';
 import { runCodingAgent } from '../agents/codingAgent/codingAgent';
-import { runTestingAgent } from '../agents/testingAgent/testingAgent';
+import { runTestingAgent, type TestReport } from '../agents/testingAgent/testingAgent';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 
@@ -22,7 +19,7 @@ const gh = (...args: string[]): string => execFileSync('gh', args, {
 
 // Creates bug/<key> for bug tickets, feature/<key> for all others, from the latest origin/develop
 function createBranch(ticket: Ticket): string {
-  // Uncommitted changes would be carried onto the new branch and mixed with the agents' work
+  // Avoid uncommitted changes being carried onto the new branch
   if (git('status', '--porcelain')) {
     throw new Error('Working tree is not clean. Commit or stash your changes first.');
   }
@@ -49,7 +46,7 @@ function commitChanges(ticket: Ticket, agentReply: string): void {
   console.log(`Committed: ${message}`);
 }
 
-async function pushAndCreatePr(ticket: Ticket, branch: string): Promise<string | undefined> {
+async function pushAndCreatePr(ticket: Ticket, branch: string, agentReply: string, testingAgentResult: TestReport): Promise<string | undefined> {
   if (git('branch', '--show-current') !== branch) {
     throw new Error(`Expected branch ${branch} before publishing.`);
   }
@@ -62,6 +59,7 @@ async function pushAndCreatePr(ticket: Ticket, branch: string): Promise<string |
   // Never force-push or publish another branch.
   git('push', '--set-upstream', 'origin', `HEAD:refs/heads/${branch}`);
 
+  // Find existing pr for this branch in the repo
   const existing = JSON.parse(gh('pr', 'list', '--repo', repository,
     '--head', branch, '--base', 'develop', '--state', 'open', '--json', 'url')) as { url: string }[];
   if (existing.length > 0) {
@@ -69,25 +67,25 @@ async function pushAndCreatePr(ticket: Ticket, branch: string): Promise<string |
     return existing[0].url;
   }
 
-  const directory = await mkdtemp(path.join(tmpdir(), 'adlc-pr-'));
-  try {
-    const bodyPath = path.join(directory, 'body.md');
-    const body = [
-      `Ticket: ${ticket.key} — ${ticket.title}`,
-      '',
-      '## Changes',
-      git('log', '--format=%s', 'origin/develop..HEAD'),
-      '',
-      'Planning and review agent integration is pending.',
-    ].join('\n');
-    await writeFile(bodyPath, body);
-    const url = gh('pr', 'create', '--repo', repository, '--base', 'develop', '--head', branch,
-      '--title', `${ticket.key}: ${ticket.title}`, '--body-file', bodyPath);
-    console.log(`Created PR: ${url}`);
-    return url;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+  const summary = agentReply.match(/^[ \t]*SUMMARY:[ \t]*(\S[^\r\n]*)$/m)?.[1]?.trim() ?? ticket.title;
+  const testing = testingAgentResult.criteria.map(({ criterion, status }) =>
+    `- ${status.toUpperCase()}: ${criterion}`,
+  ).join('\n');
+  const body = [
+    '## Summary',
+    summary,
+    '',
+    '## Changes',
+    git('log', '--format=- %s', 'origin/develop..HEAD'),
+    '',
+    '## Testing',
+    '',
+    testing,
+  ].join('\n');
+  const url = gh('pr', 'create', '--repo', repository, '--base', 'develop', '--head', branch,
+    '--title', `${ticket.key}: ${ticket.title}`, '--body', body);
+  console.log(`Created PR: ${url}`);
+  return url;
 }
 
 // Temporary: there is no planning agent yet, so the ticket itself is used as the plan.
@@ -116,37 +114,34 @@ export async function runWorkflow(ticketKey: string): Promise<void> {
   const plan = toPlan(ticket);
   console.log(`Implementation plan:\n${plan}\n`);
 
-  const result = await runCodingAgent(plan);
-  if (result?.subtype !== 'success' || result.is_error) {
-    throw new Error(`Coding agent failed: ${result?.subtype ?? 'no result'}`);
+  const codingAgentResult = await runCodingAgent(plan);
+  if (codingAgentResult?.subtype !== 'success' || codingAgentResult.is_error) {
+    throw new Error(`Coding agent failed: ${codingAgentResult?.subtype ?? 'no result'}`);
   }
-  console.log(`Coding agent finished in ${result.num_turns} turns`);
+  console.log(`Coding agent finished in ${codingAgentResult.num_turns} turns`);
 
-  const report = await runTestingAgent({
+  const testingAgentResult = await runTestingAgent({
     ticket: ticket.key,
     baseRef: 'origin/develop',
     criteria: [ticket.description.trim() || ticket.title],
     repoRoot,
   });
-  const reportPath = path.join(repoRoot, '.adlc', ticketKey, 'test-report.json');
-  await mkdir(path.dirname(reportPath), { recursive: true });
-  await writeFile(reportPath, JSON.stringify(report, null, 2));
-  console.log(`Testing agent ${report.status}: ${report.summary}\nReport: ${reportPath}`);
+  console.log(`Testing agent ${testingAgentResult.status}: ${testingAgentResult.summary}`);
 
   // Temporary: frontend testing is off, so the testing agent marks UI-only criteria as untested
   // with this note. They are skipped; any other untested criterion is still a failure.
-  const notPassed = report.criteria.filter((c) => c.status !== 'pass');
+  const notPassed = testingAgentResult.criteria.filter((c) => c.status !== 'pass');
   const onlyFrontendSkipped = notPassed.every((c) =>
     c.status === 'untested' && /frontend testing is not available/i.test(c.notes));
 
   // An empty criteria list means nothing was tested, so it does not pass.
-  if (report.bugs.length > 0 || report.criteria.length === 0 || !onlyFrontendSkipped) {
-    throw new Error(`Testing agent did not pass. See ${reportPath}`);
+  if (testingAgentResult.bugs.length > 0 || testingAgentResult.criteria.length === 0 || !onlyFrontendSkipped) {
+    throw new Error(`Testing agent did not pass: ${testingAgentResult.summary}`);
   }
   if (notPassed.length > 0) console.log('Frontend testing skipped; continuing workflow.');
 
-  commitChanges(ticket, result.result);
-  const prUrl = await pushAndCreatePr(ticket, branch);
+  commitChanges(ticket, codingAgentResult.result);
+  const prUrl = await pushAndCreatePr(ticket, branch, codingAgentResult.result, testingAgentResult);
   if (prUrl) {
     const reviewMcp = await connectMcpClient();
     try {
