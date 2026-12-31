@@ -1,14 +1,15 @@
 import React from 'react';
-import styles from './ShowCompletedSprintsCheckbox.module.scss';
+import styles from './ShowCompletedCheckbox.module.scss';
 
-interface ShowCompletedSprintsCheckboxProps {
+interface ShowCompletedCheckboxProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  label?: string;
   dataTestId?: string;
 }
 
-export default function ShowCompletedSprintsCheckbox(props: ShowCompletedSprintsCheckboxProps) {
-  const { checked, onChange, dataTestId } = props;
+export default function ShowCompletedCheckbox(props: ShowCompletedCheckboxProps) {
+  const { checked, onChange, label = 'Show completed sprints', dataTestId } = props;
   const inputId = React.useId();
 
   return (
@@ -20,7 +21,12 @@ export default function ShowCompletedSprintsCheckbox(props: ShowCompletedSprints
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
-      <span className={styles.text}>Show completed sprints</span>
+      <span className={styles.text}>{label}</span>
     </label>
   );
 }
+
+ShowCompletedCheckbox.defaultProps = {
+  label: 'Show completed sprints',
+  dataTestId: undefined
+};
