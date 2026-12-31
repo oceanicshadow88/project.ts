@@ -9,7 +9,7 @@ import TicketLabelFilter from './components/TicketLabelFilter/TicketLabelFilter'
 import { ILabelData, ITypes } from '../../../types';
 import { ProjectDetailsContext } from '../../../context/ProjectDetailsProvider';
 import TicketEpicFilter from './components/TicketEpicFilter/TicketEpicFilter';
-import ShowCompletedSprintsCheckbox from './components/ShowCompletedSprintsCheckbox/ShowCompletedSprintsCheckbox';
+import ShowCompletedCheckbox from './components/ShowCompletedCheckbox/ShowCompletedCheckbox';
 import useIsStickyElementPinned from '../../../hooks/useIsStickyElementPinned';
 
 export interface IFilterData {
@@ -87,7 +87,7 @@ function BoardToolbar(props: IBoardToolbarProps) {
         dataTestId="epic-filter"
       />
       {showCompletedSprints && (
-        <ShowCompletedSprintsCheckbox
+        <ShowCompletedCheckbox
           checked={showCompletedSprints.checked}
           onChange={showCompletedSprints.onChange}
           dataTestId="backlog-toggle-completed-sprints-btn"

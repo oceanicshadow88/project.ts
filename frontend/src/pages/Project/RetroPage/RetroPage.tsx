@@ -1,11 +1,11 @@
 /* eslint-disable no-useless-return */
 /* eslint-disable no-unused-vars */
-import React, { useContext, useEffect, useState, useCallback } from 'react';
+import React, { useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { DragDropContext, DropResult } from 'react-beautiful-dnd';
 import { useParams, useSearchParams } from 'react-router-dom';
 import styles from './RetroPage.module.scss';
 import { ProjectDetailsContext } from '../../../context/ProjectDetailsProvider';
-import { IMinEvent, IRetroItem } from '../../../types';
+import { IMinEvent, IRetroItem, ISprint } from '../../../types';
 import ProjectHOC from '../../../components/HOC/ProjectHOC';
 import DroppableColumn from '../BoardPage/components/DroppableColumn/DroppableColumn';
 import {
@@ -27,6 +27,7 @@ import {
 } from '../../../utils/socket';
 import Dropdown from '../../../lib/FormV3/Dropdown/Dropdown';
 import BoardColumnsPlaceholder from '../../../components/Loading/BoardColumnsPlaceholder';
+import ShowCompletedCheckbox from '../../../components/Board/BoardSearch/components/ShowCompletedCheckbox/ShowCompletedCheckbox';
 
 export default function RetroPage() {
   const [retroItems, setRetroItems] = useState<IRetroItem[]>([]);
@@ -36,6 +37,9 @@ export default function RetroPage() {
   const [selectedSprintId, setSelectedSprintId] = useState<string>('');
   const [selectedBoard, setSelectedBoard] = useState<any>();
   const [currentEditId, setCurrentEditId] = useState<string | null>(null);
+  const [showAllRetros, setShowAllRetros] = useState<boolean>(false);
+  // The sprint whose retro is being loaded: a response for any other sprint arrived too late
+  const loadingSprintIdRef = useRef<string>('');
   const projectDetails = useContext(ProjectDetailsContext);
   const [searchParams] = useSearchParams();
   const { projectId = '' } = useParams();
@@ -73,16 +77,10 @@ export default function RetroPage() {
     }
   }, [retroItemsUpdated]);
 
-  const fetchBoards = async () => {
-    const result = projectDetails.sprints.find((item) => item.id === selectedSprintId);
-    if (!result) {
-      // eslint-disable-next-line no-console
-      console.error('Cannot find sprint');
-      return;
-    }
-    const res = await getRetroBoards(result.id);
-    setBoardDetails(res.data);
-    setSelectedBoard(res.data[0]);
+  const clearRetro = () => {
+    setBoardDetails(undefined);
+    setSelectedBoard(undefined);
+    setRetroItems([]);
   };
 
   useEffect(() => {
@@ -97,22 +95,44 @@ export default function RetroPage() {
       setIsRetroLoading(false);
       return;
     }
+    if (result.status === 'completed') {
+      // A completed sprint is only listed in the dropdown when all retros are shown
+      setShowAllRetros(true);
+    }
     setSelectedSprintId(result.id);
   }, [projectDetails.isLoadingDetails, searchParams]);
 
   useEffect(() => {
+    loadingSprintIdRef.current = selectedSprintId;
     if (projectDetails.isLoadingDetails) {
       return;
     }
     if (!selectedSprintId) {
       return;
     }
+    const sprint = projectDetails.sprints.find((item) => item.id === selectedSprintId);
+    if (!sprint) {
+      setIsRetroLoading(false);
+      return;
+    }
 
-    Promise.all([fetchBoards(), fetchRetroItems(selectedSprintId)])
-      .finally(() => {
-        setIsRetroLoading(false);
+    setIsRetroLoading(true);
+    clearRetro();
+
+    Promise.all([getRetroBoards(sprint.id), getSprintRetroItems(sprint.id)])
+      .then(([boardsRes, itemsRes]) => {
+        if (loadingSprintIdRef.current !== sprint.id) return;
+        setBoardDetails(boardsRes.data);
+        // Use the sprint's own retro board, falling back to the first one
+        setSelectedBoard(
+          boardsRes.data.find((board) => board.id === sprint.retroBoard) ?? boardsRes.data[0]
+        );
+        setRetroItems(itemsRes.data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (loadingSprintIdRef.current === sprint.id) setIsRetroLoading(false);
+      });
   }, [selectedSprintId, projectDetails.isLoadingDetails]);
 
   if (projectDetails.isLoadingDetails) {
@@ -129,7 +149,7 @@ export default function RetroPage() {
       </ProjectHOC>
     );
   }
-  const hasSprint = projectDetails.sprints.some((item) => item.status === 'active') && boardDetails;
+  const hasRetro = Boolean(selectedSprintId && boardDetails && selectedBoard);
 
   const onRetroItemCreate = async (data: IRetroItem, columnId: string) => {
     if (data.content === '') {
@@ -177,20 +197,48 @@ export default function RetroPage() {
     setRetroItemsUpdated(true);
   };
 
-  const onDefaultChange = (e: IMinEvent) => {
+  const onSprintChange = (e: IMinEvent) => {
     setSelectedSprintId(e.target.value as string);
+  };
+
+  const onBoardChange = (e: IMinEvent) => {
+    setSelectedBoard(boardDetails?.find((board) => board.id === e.target.value));
+  };
+
+  const onShowAllRetrosChange = (checked: boolean) => {
+    setShowAllRetros(checked);
+    if (checked) {
+      return;
+    }
+    // A completed sprint is no longer listed: go back to the active sprint, if there is one
+    const selectedSprint = projectDetails.sprints.find((item) => item.id === selectedSprintId);
+    if (selectedSprint?.status !== 'completed') {
+      return;
+    }
+    const activeSprint = projectDetails.sprints.find((item) => item.status === 'active');
+    if (activeSprint) {
+      setSelectedSprintId(activeSprint.id);
+    } else {
+      setSelectedSprintId('');
+      clearRetro();
+    }
   };
 
   const ticketByStatus = retroItems?.groupBy('status') ?? [];
 
-  const sprintsOptions = projectDetails.sprints
-    .filter((item) => item.status === 'active')
-    .map((item) => {
-      return {
-        label: item.name,
-        value: item.id
-      };
-    });
+  // Active sprints first, then (when all retros are shown) completed sprints, newest first
+  const startTime = (sprint: ISprint) =>
+    sprint.startDate ? new Date(sprint.startDate).getTime() : 0;
+  const activeSprints = projectDetails.sprints.filter((item) => item.status === 'active');
+  const completedSprints = showAllRetros
+    ? projectDetails.sprints
+        .filter((item) => item.status === 'completed')
+        .sort((a, b) => startTime(b) - startTime(a))
+    : [];
+  const sprintsOptions = [
+    ...activeSprints.map((item) => ({ label: item.name, value: item.id })),
+    ...completedSprints.map((item) => ({ label: `${item.name} (completed)`, value: item.id }))
+  ];
 
   const boardsOptions = boardDetails?.map((item) => {
     return {
@@ -211,35 +259,53 @@ export default function RetroPage() {
           />
         </div>
       )}
-      {!isRetroLoading && (!hasSprint || !selectedBoard || !boardDetails) && (
-        <p className={styles.noSprint}>No Active Sprint</p>
-      )}
-      {!isRetroLoading && hasSprint && (
-        <>
-          <div className={styles.filterRow}>
+      {!isRetroLoading && (
+        <div className={styles.filterRow}>
+          {sprintsOptions.length > 0 && (
             <div style={{ maxWidth: '250px', width: '100%' }}>
               <Dropdown
                 label="Sprint"
                 dataTestId="Sprint"
-                onValueChanged={onDefaultChange}
+                onValueChanged={onSprintChange}
                 onValueBlur={() => {}}
                 value={selectedSprintId}
                 name="sprint"
                 options={sprintsOptions}
               />
             </div>
+          )}
+          {hasRetro && (
             <div style={{ maxWidth: '250px', width: '100%' }}>
               <Dropdown
                 label="Board"
                 dataTestId="board"
-                onValueChanged={onDefaultChange}
+                onValueChanged={onBoardChange}
                 onValueBlur={() => {}}
                 value={selectedBoard?.id || ''}
                 name="board"
                 options={boardsOptions}
               />
             </div>
+          )}
+          <div className={styles.showAllRetros}>
+            <ShowCompletedCheckbox
+              checked={showAllRetros}
+              onChange={onShowAllRetrosChange}
+              label="Show completed retros"
+              dataTestId="show-all-retros-checkbox"
+            />
           </div>
+        </div>
+      )}
+      {!isRetroLoading && !hasRetro && (
+        <p className={styles.noSprint}>
+          {showAllRetros && sprintsOptions.length > 0
+            ? 'Select a sprint to view its retro'
+            : 'No Active Sprint'}
+        </p>
+      )}
+      {!isRetroLoading && hasRetro && (
+        <>
           <div className={styles.boardMainContainer}>
             <DragDropContext onDragEnd={dragEventHandler}>
               {selectedBoard?.statuses.map((column) => (
